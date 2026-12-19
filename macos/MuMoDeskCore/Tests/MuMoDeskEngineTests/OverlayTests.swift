@@ -113,3 +113,29 @@ private func eventually(
     #expect(try core.listOverlays().count == 1)
     #expect(!panel.isVisible)
 }
+
+@Test func previewsAreEditedAndSizedForTheirBox() async throws {
+    let root = FileManager.default.temporaryDirectory
+        .appendingPathComponent("PreviewTests-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let core = try MuMoDeskCore.open(dataRoot: root.path)
+    let gif = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("src/assets/gallery/pixel-bloom.gif")
+    guard case let .imported(item) = try core.importFile(path: gif.path) else {
+        Issue.record("import failed"); return
+    }
+    _ = try core.updateEditRecipe(id: item.id, patch: EditRecipePatch(
+        crop: nil, rotationDegrees: 90, flipHorizontal: nil, backgroundRemoval: nil,
+        brightness: nil, contrast: nil, saturation: nil))
+    let previewer = MediaPreviewer(core: core)
+
+    let poster = try await previewer.poster(mediaId: item.id, width: 60, backingScale: 2)
+    #expect(poster.height > poster.width, "the recipe's quarter turn is applied")
+    #expect(poster.width <= 120 + 1, "decoded no larger than 60 points at 2x")
+
+    let (frames, schedule) = try await previewer.animation(mediaId: item.id, width: 60, backingScale: 2)
+    #expect(frames.count == Int(item.frameCount))
+    #expect(schedule.repeats)
+    #expect(!MediaPreviewer.canDraw(.video) && !MediaPreviewer.canDraw(.audio))
+}

@@ -16,3 +16,4 @@ macos/MuMoDeskCore/MuMoDeskCoreFFI.xcframework/
 macos/MuMoDeskCore/Sources/MuMoDeskCore/
 macos/MuMoDeskCore/.build/
 macos/MuMoDeskCore/.swiftpm/
+xcuserdata/

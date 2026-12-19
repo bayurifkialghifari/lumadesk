@@ -1,0 +1,60 @@
+# Generates MuMoDesk.xcodeproj: `xcodegen generate` in this folder. Run
+# scripts/build-macos-ffi.sh first so the MuMoDeskCore package has its xcframework.
+name: MuMoDesk
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  MuMoDeskCore:
+    path: ../MuMoDeskCore
+targets:
+  MuMoDesk:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    dependencies:
+      - package: MuMoDeskCore
+        product: MuMoDeskCore
+      - package: MuMoDeskCore
+        product: MuMoDeskEngine
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: MuMoDesk
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.entertainment
+        LSMinimumSystemVersion: "14.0"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mumodesk.desktop
+        PRODUCT_NAME: MuMoDesk
+        MARKETING_VERSION: "0.8.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        ARCHS: arm64
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        ENABLE_HARDENED_RUNTIME: NO
+        GENERATE_INFOPLIST_FILE: NO
+    scheme:
+      testTargets: [MuMoDeskTests]
+  # Not hosted by the app, so a test run never opens the real library.
+  MuMoDeskTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Sources/AppModel.swift]
+    dependencies:
+      - package: MuMoDeskCore
+        product: MuMoDeskCore
+      - package: MuMoDeskCore
+        product: MuMoDeskEngine
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mumodesk.desktop.tests
+        SWIFT_VERSION: "6.0"
+        ARCHS: arm64
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES

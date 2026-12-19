@@ -96,26 +96,7 @@ final class OverlayPanel: NSPanel {
 
     /// Shows `frames` in `schedule` order; a single frame is shown as a still image.
     func show(frames: [CGImage], schedule: PlaybackSchedule) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        contentLayer.removeAnimation(forKey: "frames")
-        contentLayer.speed = 1
-        contentLayer.timeOffset = 0
-        contentLayer.beginTime = 0
-        contentLayer.contents = frames.first
-        if frames.count > 1 {
-            let animation = CAKeyframeAnimation(keyPath: "contents")
-            animation.values = schedule.frames.map { frames[$0] }
-            animation.keyTimes = schedule.keyTimes.map { NSNumber(value: $0) }
-            animation.calculationMode = .discrete
-            animation.duration = schedule.duration
-            animation.repeatCount = schedule.repeats ? .infinity : 1
-            animation.fillMode = .forwards
-            animation.isRemovedOnCompletion = false
-            contentLayer.add(animation, forKey: "frames")
-            if !schedule.repeats, let last = schedule.frames.last { contentLayer.contents = frames[last] }
-        }
-        CATransaction.commit()
+        contentLayer.play(frames: frames, schedule: schedule)
         setPlaying(isAnimating)
     }
 

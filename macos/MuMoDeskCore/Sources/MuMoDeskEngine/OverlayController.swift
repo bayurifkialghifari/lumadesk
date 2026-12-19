@@ -222,7 +222,7 @@ struct OverlaySource: Sendable {
     /// Decodes, masks, and edits every frame at the crop-aware scale for `width` points.
     func render(
         renderer: EditRenderer, masks: MaskStore, background: BackgroundMode, width: Double,
-        speed: Double, backingScale: Double
+        speed: Double, backingScale: Double, firstFrameOnly: Bool = false
     ) async throws -> ([CGImage], PlaybackSchedule) {
         let media = try MediaFrames(url: url, sprite: sprite)
         let scale = FrameBudget.scale(
@@ -231,8 +231,9 @@ struct OverlaySource: Sendable {
                 backingScale: backingScale),
             editedSize: editedSize, frameCount: media.frameCount)
         var frames: [CGImage] = []
-        frames.reserveCapacity(media.frameCount)
-        for index in 0..<media.frameCount {
+        let count = firstFrameOnly ? 1 : media.frameCount
+        frames.reserveCapacity(count)
+        for index in 0..<count {
             try Task.checkCancellation()
             let frame = try media.frame(at: index, scale: scale)
             let mask = await self.mask(for: frame, index: index, background: background, masks: masks)
