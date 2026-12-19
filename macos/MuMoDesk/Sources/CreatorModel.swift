@@ -66,11 +66,11 @@ final class CreatorModel {
             playbackMode: playbackMode, updatedAt: Date())
     }
 
-    static func load(core: MuMoDeskCore, item: MediaItem) async throws -> CreatorModel {
+    static func load(core: MuMoDeskCore, item: MediaItem, masks: MaskStore?) async throws -> CreatorModel {
         let id = item.id
         let (recipe, sprite, preview) = try await Task.detached(priority: .userInitiated) {
             (try core.editRecipe(id: id), try core.spriteSequence(id: id),
-             try CreatorPreview(core: core, mediaId: id))
+             try CreatorPreview(core: core, mediaId: id, masks: masks))
         }.value
         return CreatorModel(item: item, recipe: recipe, sprite: sprite, preview: preview)
     }

@@ -17,9 +17,9 @@ public actor CreatorPreview {
     private struct MaskKey: Equatable { let frame: FrameKey, mode: BackgroundMode }
 
     /// Reads the item from the library; call it off the main thread.
-    public init(core: MuMoDeskCore, mediaId: String) throws {
+    public init(core: MuMoDeskCore, mediaId: String, masks: MaskStore? = nil) throws {
         saved = try OverlaySource.load(core: core, mediaId: mediaId)
-        masks = MaskStore(core: core)
+        self.masks = masks ?? MaskStore(core: core)
     }
 
     /// Frames the item has when cut into `sprite`, or as it is without one.

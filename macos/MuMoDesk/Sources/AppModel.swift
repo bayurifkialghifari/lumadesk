@@ -59,6 +59,8 @@ final class AppModel {
 
     private(set) var previewer: MediaPreviewer?
     private var overlays: OverlayController?
+    /// One mask store for overlays, thumbnails and Creator Studio: one Vision request per mask.
+    private var masks: MaskStore?
     private var core: MuMoDeskCore? {
         if case let .ready(core) = phase { core } else { nil }
     }
@@ -87,11 +89,13 @@ final class AppModel {
                 _ = try migrateLegacyData(legacyRoot: legacyRoot, dataRoot: dataRoot)
                 return try MuMoDeskCore.open(dataRoot: dataRoot)
             }.value
-            let overlays = OverlayController(core: core)
+            let masks = MaskStore(core: core)
+            self.masks = masks
+            let overlays = OverlayController(core: core, masks: masks)
             overlays.onError = { [weak self] in self?.notice = Self.message(for: $0) }
             overlays.onChange = { [weak self] in self?.reloadDesktop() }
             self.overlays = overlays
-            previewer = MediaPreviewer(core: core)
+            previewer = MediaPreviewer(core: core, masks: masks)
             let settings = try await Task.detached { try core.getSettings() }.value
             apply(settings)
             phase = .ready(core)
@@ -199,7 +203,7 @@ final class AppModel {
     /// Loads an item into a Creator Studio session.
     func creator(for item: MediaItem) async throws -> CreatorModel {
         guard let core else { throw CancellationError() }
-        return try await CreatorModel.load(core: core, item: item)
+        return try await CreatorModel.load(core: core, item: item, masks: masks)
     }
 
     /// Saves Creator Studio changes, then redraws previews and the item's overlays.

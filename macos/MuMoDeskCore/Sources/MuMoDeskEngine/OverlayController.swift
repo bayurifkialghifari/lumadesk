@@ -42,9 +42,12 @@ public final class OverlayController {
 
     /// Pauses every overlay while the screens sleep, the user session is switched away, or Low
     /// Power Mode is on.
-    public init(core: MuMoDeskCore, lifecycle: LifecycleMonitor = LifecycleMonitor()) {
+    /// Pass the app's one `masks` so overlays and previews share single-flight mask making.
+    public init(
+        core: MuMoDeskCore, masks: MaskStore? = nil, lifecycle: LifecycleMonitor = LifecycleMonitor()
+    ) {
         self.core = core
-        masks = MaskStore(core: core)
+        self.masks = masks ?? MaskStore(core: core)
         self.lifecycle = lifecycle
         lifecycle.onChange = { [weak self] paused in
             guard let self else { return }

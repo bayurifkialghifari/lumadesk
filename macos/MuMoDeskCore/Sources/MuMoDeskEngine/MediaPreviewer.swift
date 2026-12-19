@@ -9,9 +9,9 @@ public final class MediaPreviewer: Sendable {
     private let renderer = EditRenderer()
     private let masks: MaskStore
 
-    public init(core: MuMoDeskCore) {
+    public init(core: MuMoDeskCore, masks: MaskStore? = nil) {
         self.core = core
-        masks = MaskStore(core: core)
+        self.masks = masks ?? MaskStore(core: core)
     }
 
     /// Whether the engine can draw this kind; video and audio cannot be shown yet.
