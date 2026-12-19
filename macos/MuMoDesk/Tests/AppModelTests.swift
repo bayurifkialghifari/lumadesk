@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MuMoDeskCore
+import MuMoDeskEngine
 import Testing
 
 private let gallery = URL(fileURLWithPath: #filePath)
@@ -68,4 +69,50 @@ private func openModel() async throws -> (AppModel, URL) {
     let overlays = try core.listOverlays().sorted { $0.x < $1.x }
     #expect(overlays[1].x - overlays[0].x == 24)
     #expect(overlays[2].y - overlays[1].y == 24, "each new overlay steps down from the last")
+}
+
+@MainActor
+@Test func desktopControlsAndScenesRoundTrip() async throws {
+    let (model, root) = try await openModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    model.importFiles([gallery.appendingPathComponent("pixel-bloom.gif"), gallery.appendingPathComponent("neon-orbit.webp")])
+    #expect(try await eventually { model.items.count == 2 })
+    model.addToDesktop(Set(model.items.map(\.id)))
+    #expect(try await eventually { model.desktop.count == 2 })
+    #expect(model.isAnyOverlayPlaying && model.isAnyOverlayShown)
+
+    model.patchAllOverlays(OverlayBatchPatch(isPlaying: false, isActive: nil, clickThrough: nil))
+    #expect(try await eventually { !model.isAnyOverlayPlaying })
+    let first = try #require(model.desktop.first)
+    model.updateOverlay(first.id, OverlayPatch(opacity: 0.5))
+    #expect(try await eventually { model.desktop.first { $0.id == first.id }?.opacity == 0.5 })
+
+    model.saveScene(named: "  Evening  ")
+    #expect(try await eventually { model.scenes.map(\.name) == ["Evening"] })
+    #expect(model.scenes.first?.itemCount == 2)
+    model.clearDesktop()
+    #expect(try await eventually { model.desktop.isEmpty })
+    model.applyScene(try #require(model.scenes.first).id)
+    #expect(try await eventually { model.desktop.count == 2 })
+    #expect(model.desktop.contains { $0.opacity == 0.5 }, "the scene brings back each overlay as it was")
+    #expect(!model.isAnyOverlayPlaying)
+}
+
+@MainActor
+@Test func refusedSettingsArePutBack() async throws {
+    let (model, root) = try await openModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let width = try #require(model.settings).defaultOverlayWidth
+    model.updateSettings { $0.defaultOverlayWidth = 10 }
+    #expect(try await eventually { model.notice != nil })
+    #expect(model.settings?.defaultOverlayWidth == width)
+
+    model.notice = nil
+    model.collectionLayout = "list"
+    model.updateSettings { $0.defaultOpacity = 0.5 }
+    await model.settingsSaved()
+    #expect(model.settings?.collectionView == "list" && model.settings?.defaultOpacity == 0.5)
+    let saved = try MuMoDeskCore.open(dataRoot: root.path).getSettings()
+    #expect(saved.collectionView == "list" && saved.defaultOpacity == 0.5, "both changes are kept, in order")
+    #expect(model.notice == nil)
 }

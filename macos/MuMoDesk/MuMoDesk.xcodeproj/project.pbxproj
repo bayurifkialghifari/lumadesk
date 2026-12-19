@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		03A79E187E08E9CB8E1A342A /* CreatorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F63B11EE5FD9F9B5620F94 /* CreatorModel.swift */; };
 		093A503B8370CB6A3CF9707F /* CollectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 252B1B63AFBEA50EC5F71E06 /* CollectionView.swift */; };
+		116A68DF554B0539076D22AB /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F982C9648291BD1497FCF45 /* SettingsView.swift */; };
 		387046ADD9F463F017AA58C7 /* MuMoDeskApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237266B5000D9F1C5463D454 /* MuMoDeskApp.swift */; };
 		3A6B809439822116CC168745 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70FF927581C0A294A982D10F /* AppModel.swift */; };
 		4C7275C625CB799ED7968387 /* MediaInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE231579888C8BB9CAD9D67F /* MediaInspector.swift */; };
@@ -17,7 +18,9 @@
 		848CBFCB63636620F70953E1 /* MuMoDeskCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1F401920BD4B32A24B993E25 /* MuMoDeskCore */; };
 		93DA60B42E63DB16EBAD35A7 /* MediaThumbnail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13BA53AE37A5E3B9FF5B36B3 /* MediaThumbnail.swift */; };
 		9AEB786A8CC86F9D36069DEF /* MuMoDeskEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 4F07D43992A58737FC6ACBE8 /* MuMoDeskEngine */; };
+		A53035710D0E8A7E1C44C38E /* DesktopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C113C499825918464ACCCCEC /* DesktopView.swift */; };
 		AC40931B33DEB1681E950996 /* MuMoDeskEngine in Frameworks */ = {isa = PBXBuildFile; productRef = F15DF3A2C4C20712DC47921D /* MuMoDeskEngine */; };
+		B17B861490A52C2FF43463C8 /* GalleryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311AC2F0F8D60A576B28533C /* GalleryView.swift */; };
 		D2D900AA9F4E50FE0FA5E2E0 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70FF927581C0A294A982D10F /* AppModel.swift */; };
 		DB1B94E7CF38168B58097EF0 /* CreatorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F63B11EE5FD9F9B5620F94 /* CreatorModel.swift */; };
 		E06A9F45218A623A1B79A269 /* MuMoDeskCore in Frameworks */ = {isa = PBXBuildFile; productRef = CB5255B66C206CE6A081E4BF /* MuMoDeskCore */; };
@@ -31,11 +34,14 @@
 		237266B5000D9F1C5463D454 /* MuMoDeskApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuMoDeskApp.swift; sourceTree = "<group>"; };
 		252B1B63AFBEA50EC5F71E06 /* CollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionView.swift; sourceTree = "<group>"; };
 		258E851242EB3565D2C2D15C /* MuMoDeskCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MuMoDeskCore; path = ../MuMoDeskCore; sourceTree = SOURCE_ROOT; };
+		311AC2F0F8D60A576B28533C /* GalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryView.swift; sourceTree = "<group>"; };
+		5F982C9648291BD1497FCF45 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		67C1F6BE9483F7F32391A554 /* MuMoDesk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MuMoDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		70FF927581C0A294A982D10F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		71F63B11EE5FD9F9B5620F94 /* CreatorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorModel.swift; sourceTree = "<group>"; };
 		A9E4E2A6CC952CB9E1672307 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BE231579888C8BB9CAD9D67F /* MediaInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaInspector.swift; sourceTree = "<group>"; };
+		C113C499825918464ACCCCEC /* DesktopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopView.swift; sourceTree = "<group>"; };
 		EB05338DCA62CF5AF282504C /* CreatorModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorModelTests.swift; sourceTree = "<group>"; };
 		F39AAFF29090742F05F0BEDD /* MuMoDeskTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MuMoDeskTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -105,10 +111,13 @@
 				252B1B63AFBEA50EC5F71E06 /* CollectionView.swift */,
 				71F63B11EE5FD9F9B5620F94 /* CreatorModel.swift */,
 				109B231F243D9213CB194681 /* CreatorStudioView.swift */,
+				C113C499825918464ACCCCEC /* DesktopView.swift */,
+				311AC2F0F8D60A576B28533C /* GalleryView.swift */,
 				A9E4E2A6CC952CB9E1672307 /* Info.plist */,
 				BE231579888C8BB9CAD9D67F /* MediaInspector.swift */,
 				13BA53AE37A5E3B9FF5B36B3 /* MediaThumbnail.swift */,
 				237266B5000D9F1C5463D454 /* MuMoDeskApp.swift */,
+				5F982C9648291BD1497FCF45 /* SettingsView.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -205,9 +214,12 @@
 				093A503B8370CB6A3CF9707F /* CollectionView.swift in Sources */,
 				DB1B94E7CF38168B58097EF0 /* CreatorModel.swift in Sources */,
 				7EA03DAF53147D8621B078EC /* CreatorStudioView.swift in Sources */,
+				A53035710D0E8A7E1C44C38E /* DesktopView.swift in Sources */,
+				B17B861490A52C2FF43463C8 /* GalleryView.swift in Sources */,
 				4C7275C625CB799ED7968387 /* MediaInspector.swift in Sources */,
 				93DA60B42E63DB16EBAD35A7 /* MediaThumbnail.swift in Sources */,
 				387046ADD9F463F017AA58C7 /* MuMoDeskApp.swift in Sources */,
+				116A68DF554B0539076D22AB /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

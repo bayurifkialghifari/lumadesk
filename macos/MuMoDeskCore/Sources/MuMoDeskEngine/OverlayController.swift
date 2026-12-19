@@ -274,13 +274,15 @@ struct OverlaySource: Sendable {
 
 extension OverlayPatch {
     /// A patch that changes only the given fields.
-    init(
-        x: Double? = nil, y: Double? = nil, flipHorizontal: Bool? = nil,
-        removeBackground: Bool? = nil, clickThrough: Bool? = nil, isPlaying: Bool? = nil
+    public init(
+        x: Double? = nil, y: Double? = nil, width: Double? = nil, opacity: Double? = nil,
+        speed: Double? = nil, flipHorizontal: Bool? = nil, removeBackground: Bool? = nil,
+        clickThrough: Bool? = nil, isPlaying: Bool? = nil, isActive: Bool? = nil
     ) {
         self.init(
-            monitorId: nil, x: x, y: y, width: nil, opacity: nil, speed: nil,
+            monitorId: nil, x: x, y: y, width: width, opacity: opacity, speed: speed,
             flipHorizontal: flipHorizontal, removeBackground: removeBackground,
-            clickThrough: clickThrough, isPlaying: isPlaying, zOrder: nil, isActive: nil)
+            clickThrough: clickThrough, isPlaying: isPlaying, zOrder: nil, isActive: isActive)
     }
 }
+

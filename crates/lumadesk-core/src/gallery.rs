@@ -117,7 +117,8 @@ struct MemoizedCatalog {
 pub struct Gallery {
     root: PathBuf,
     catalog_url: &'static str,
-    client: Client,
+    /// Built on first use: building spawns and waits on a runtime thread, which `open` should not.
+    client: Mutex<Option<Client>>,
     catalog: Mutex<Option<MemoizedCatalog>>,
     /// Serializes writes into `previews/` and `downloads/`, which use fixed per-item paths.
     assets: Mutex<()>,
@@ -140,28 +141,10 @@ impl Gallery {
         for directory in ["previews", "downloads", "imports"] {
             fs::create_dir_all(root.join(directory))?;
         }
-        // shortcut: with an HTTP(S)_PROXY set, the proxy resolves host names, so only IP-literal
-        // URLs are screened; disable proxies here if untrusted URLs must never reach a LAN.
-        let client = Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .timeout(NETWORK_TIMEOUT)
-            .redirect(redirect::Policy::custom(|attempt| {
-                if attempt.previous().len() >= MAX_REDIRECTS {
-                    attempt.error("too many redirects")
-                } else if let Err(error) = check_url(attempt.url()) {
-                    attempt.error(error.to_string())
-                } else {
-                    attempt.follow()
-                }
-            }))
-            .dns_resolver(Arc::new(PublicAddressResolver))
-            .user_agent(concat!("MuMoDesk/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .map_err(|error| network_error(&error))?;
         Ok(Self {
             root,
             catalog_url,
-            client,
+            client: Mutex::new(None),
             catalog: Mutex::new(None),
             assets: Mutex::new(()),
         })
@@ -387,10 +370,41 @@ impl Gallery {
         Ok(bytes)
     }
 
+    fn client(&self) -> Result<Client, CoreError> {
+        let mut client = lock(&self.client);
+        if let Some(client) = client.as_ref() {
+            return Ok(client.clone());
+        }
+        let built = Self::build_client()?;
+        *client = Some(built.clone());
+        Ok(built)
+    }
+
+    fn build_client() -> Result<Client, CoreError> {
+        // shortcut: with an HTTP(S)_PROXY set, the proxy resolves host names, so only IP-literal
+        // URLs are screened; disable proxies here if untrusted URLs must never reach a LAN.
+        Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .timeout(NETWORK_TIMEOUT)
+            .redirect(redirect::Policy::custom(|attempt| {
+                if attempt.previous().len() >= MAX_REDIRECTS {
+                    attempt.error("too many redirects")
+                } else if let Err(error) = check_url(attempt.url()) {
+                    attempt.error(error.to_string())
+                } else {
+                    attempt.follow()
+                }
+            }))
+            .dns_resolver(Arc::new(PublicAddressResolver))
+            .user_agent(concat!("MuMoDesk/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .map_err(|error| network_error(&error))
+    }
+
     /// Every request goes through here, so IP-literal hosts are screened before any socket opens.
     fn get(&self, url: Url) -> Result<reqwest::blocking::Response, CoreError> {
         check_url(&url)?;
-        self.client
+        self.client()?
             .get(url)
             .send()
             .and_then(reqwest::blocking::Response::error_for_status)

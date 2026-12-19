@@ -6,7 +6,7 @@ import SwiftUI
 /// The edited first frame of an item; plays the animation while `animates` is on.
 struct MediaThumbnail: View {
     let item: MediaItem
-    /// The box the thumbnail is fitted into, in points.
+    /// The largest box the thumbnail is fitted into, in points; it shrinks to narrower columns.
     let size: CGSize
     var animates = false
 
@@ -36,7 +36,9 @@ struct MediaThumbnail: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .frame(width: size.width, height: size.height)
+        // The aspect ratio gives the box a height where the container offers only a width.
+        .aspectRatio(Double(item.width) / Double(max(item.height, 1)), contentMode: .fit)
+        .frame(maxWidth: size.width, maxHeight: size.height)
         // shortcut: posters are re-rendered when a card scrolls back into view (a few ms each);
         // add a cache if large collections scroll slowly.
         .task(id: [item.updatedAt.timeIntervalSince1970, Double(model.editsRevision)]) {

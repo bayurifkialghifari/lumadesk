@@ -13,7 +13,6 @@ private enum CollectionLayout: String {
 /// The animations in the library as a grid or a table, with import, selection, and actions.
 struct CollectionView: View {
     @Environment(AppModel.self) private var model
-    @AppStorage("collectionLayout") private var layout = CollectionLayout.grid
     @State private var previewURL: URL?
     @State private var renaming: MediaItem?
     @State private var newName = ""
@@ -24,7 +23,7 @@ struct CollectionView: View {
 
     private var title: String {
         switch model.sidebar ?? .all {
-        case .all: "All Animations"
+        case .all, .desktop, .gallery: "All Animations"
         case .favorites: "Favorites"
         case let .tag(tag): tag
         }
@@ -35,7 +34,7 @@ struct CollectionView: View {
         Group {
             if model.items.isEmpty {
                 emptyState
-            } else if layout == .grid {
+            } else if model.collectionLayout == CollectionLayout.grid.rawValue {
                 grid
             } else {
                 table
@@ -46,9 +45,10 @@ struct CollectionView: View {
         .searchable(text: $model.search, placement: .toolbar, prompt: "Search")
         .toolbar {
             ToolbarItem {
-                Picker("View", selection: $layout) {
-                    Label("Grid", systemImage: "square.grid.2x2").tag(CollectionLayout.grid)
-                    Label("List", systemImage: "list.bullet").tag(CollectionLayout.list)
+                // Kept in the library's settings, as v0.7.0 did.
+                Picker("View", selection: $model.collectionLayout) {
+                    Label("Grid", systemImage: "square.grid.2x2").tag(CollectionLayout.grid.rawValue)
+                    Label("List", systemImage: "list.bullet").tag(CollectionLayout.list.rawValue)
                 }
                 .pickerStyle(.segmented)
                 .help("Show as grid or list")
@@ -242,8 +242,8 @@ private struct MediaCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            MediaThumbnail(item: item, size: CGSize(width: 200, height: 120), animates: isHovering)
-                .frame(maxWidth: .infinity)
+            MediaThumbnail(item: item, size: CGSize(width: 216, height: 120), animates: isHovering)
+                .frame(maxWidth: .infinity, minHeight: 120)
                 .padding(8)
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
                 .clipShape(RoundedRectangle(cornerRadius: 6))

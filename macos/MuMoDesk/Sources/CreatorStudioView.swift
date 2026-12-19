@@ -22,7 +22,7 @@ struct CreatorStudioSheet: View {
                 ProgressView()
             }
         }
-        .frame(minWidth: 880, minHeight: 580)
+        .frame(minWidth: 800, minHeight: 540)
         .task {
             do { creator = try await model.creator(for: item) } catch {
                 loadError = AppModel.message(for: error)
