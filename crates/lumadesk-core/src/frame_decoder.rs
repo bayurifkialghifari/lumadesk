@@ -33,6 +33,47 @@ pub(crate) fn decode_to(
     }
 }
 
+/// Decodes only the first frame, so posters never pay for a full animation decode.
+pub(crate) fn decode_first_frame(
+    source: &Path,
+    format: MediaFormat,
+) -> Result<image::RgbaImage, CoreError> {
+    let reader =
+        || -> Result<BufReader<File>, CoreError> { Ok(BufReader::new(File::open(source)?)) };
+    let frame = match format {
+        MediaFormat::Gif => GifDecoder::new(reader()?)
+            .map_err(media::image_error)?
+            .into_frames()
+            .next(),
+        MediaFormat::Apng => PngDecoder::new(reader()?)
+            .map_err(media::image_error)?
+            .apng()
+            .map_err(media::image_error)?
+            .into_frames()
+            .next(),
+        MediaFormat::Webp => WebPDecoder::new(reader()?)
+            .map_err(media::image_error)?
+            .into_frames()
+            .next(),
+        MediaFormat::Png | MediaFormat::Jpeg => {
+            return Ok(ImageReader::open(source)?
+                .with_guessed_format()?
+                .decode()
+                .map_err(media::image_error)?
+                .into_rgba8());
+        }
+        MediaFormat::Mp4
+        | MediaFormat::Webm
+        | MediaFormat::Mp3
+        | MediaFormat::Wav
+        | MediaFormat::Ogg => return Err(CoreError::UnsupportedMedia),
+    };
+    let frame = frame
+        .ok_or_else(|| CoreError::InvalidMedia("The animation has no frames.".into()))?
+        .map_err(media::image_error)?;
+    Ok(frame.into_buffer())
+}
+
 pub(crate) fn decode_sprite_sheet_to(
     source: &Path,
     sequence: &SpriteSequence,

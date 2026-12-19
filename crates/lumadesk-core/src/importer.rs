@@ -1,16 +1,18 @@
 use std::{
+    collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
     io::{BufReader, BufWriter, Read, Write},
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
+    time::SystemTime,
 };
 
 use scopeguard::{ScopeGuard, guard};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    ApiError, AppSettings, CoreError, CreatorChanges, CreatorChangesInput, DeleteReport,
-    DesktopScene, DesktopSceneId, DesktopSceneItem, DesktopSceneSummary, EditRecipe,
+    ApiError, AppSettings, CacheTrimReport, CoreError, CreatorChanges, CreatorChangesInput,
+    DeleteReport, DesktopScene, DesktopSceneId, DesktopSceneItem, DesktopSceneSummary, EditRecipe,
     EditRecipePatch, FrameBatch, FrameBatchRequest, ImportFailure, ImportOutcome, ImportReport,
     LibraryQuery, MediaId, MediaItem, MediaPage, MediaVariant, NewOverlay, OverlayBatchPatch,
     OverlayId, OverlayInstance, OverlayPatch, OverlayReplacement, SpriteSequence,
@@ -18,7 +20,7 @@ use crate::{
     database::Database,
     domain::{NewMediaItem, display_name},
     frame_cache::FrameCache,
-    lock, media,
+    lock, media, thumbnail,
 };
 
 /// Thread-safe: share one instance (for example behind an `Arc`) across workers.
@@ -587,6 +589,99 @@ impl Library {
         self.database()
             .remove_variants_by_prefix(VariantKind::SegmentationMask, "masks/")?;
         Ok(())
+    }
+
+    /// Returns a static poster (at most 320 px on its longest edge) of the media's first frame,
+    /// generating it on first request so media imported before thumbnails existed also get one.
+    ///
+    /// # Errors
+    /// Returns an error when the media is missing, cannot be decoded, or the poster cannot be saved.
+    pub fn thumbnail_path(&self, id: MediaId) -> Result<PathBuf, CoreError> {
+        let item = self.database().media_by_id(id)?;
+        let source = self.resolve_managed_path(&item.managed_path)?;
+        let poster = self
+            .data_root
+            .join("thumbnails")
+            .join(id.to_string())
+            .join(thumbnail::THUMBNAIL_FILE);
+        thumbnail::ensure(&source, item.media_format, &poster)?;
+        Ok(poster)
+    }
+
+    /// Removes generated thumbnails, frames, and masks, oldest media first, until they fit in
+    /// `max_bytes`. Media shown by an active overlay are never removed. Imported files are kept.
+    ///
+    /// # Errors
+    /// Returns an error when overlays cannot be read or generated files cannot be measured or removed.
+    // shortcut: "oldest" is the newest file mtime per media (last build), not last access; track
+    // access times if eviction starts removing media people still browse.
+    pub fn trim_generated_cache(&self, max_bytes: u64) -> Result<CacheTrimReport, CoreError> {
+        let protected = self
+            .list_overlays()?
+            .into_iter()
+            .filter(|overlay| overlay.is_active)
+            .map(|overlay| overlay.media_id)
+            .collect::<HashSet<_>>();
+        let masks = self.data_root.join("masks");
+        let mut usage = HashMap::<MediaId, (u64, SystemTime)>::new();
+        for root in [
+            self.data_root.join("thumbnails"),
+            self.data_root.join("frames"),
+            masks.join("fast"),
+            masks.join("quality"),
+        ] {
+            let entries = match fs::read_dir(&root) {
+                Ok(entries) => entries,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(error.into()),
+            };
+            for entry in entries {
+                let entry = entry?;
+                // Only `<media-id>` directories; in-progress `.frames-*` builds are skipped.
+                let Ok(uuid) = uuid::Uuid::parse_str(&entry.file_name().to_string_lossy()) else {
+                    continue;
+                };
+                let (bytes, newest) = thumbnail::disk_usage(&entry.path())?;
+                let total = usage
+                    .entry(MediaId(uuid))
+                    .or_insert((0, SystemTime::UNIX_EPOCH));
+                total.0 += bytes;
+                total.1 = total.1.max(newest);
+            }
+        }
+
+        let mut report = CacheTrimReport {
+            remaining_bytes: usage.values().map(|(bytes, _)| bytes).sum(),
+            ..CacheTrimReport::default()
+        };
+        let mut candidates = usage
+            .into_iter()
+            .filter(|(id, _)| !protected.contains(id))
+            .collect::<Vec<_>>();
+        candidates.sort_by_key(|(_, (_, newest))| *newest);
+        for (id, (bytes, _)) in candidates {
+            if report.remaining_bytes <= max_bytes {
+                break;
+            }
+            self.remove_generated_for(id)?;
+            report.removed_media.push(id);
+            report.freed_bytes += bytes;
+            report.remaining_bytes -= bytes;
+        }
+        Ok(report)
+    }
+
+    fn remove_generated_for(&self, id: MediaId) -> Result<(), CoreError> {
+        self.remove_cache_for(id)?;
+        self.remove_mask_directories(id)?;
+        // Leftover directories of deleted media have no variant rows (they cascade on delete).
+        match self
+            .database()
+            .remove_media_variants(id, VariantKind::SegmentationMask)
+        {
+            Ok(_) | Err(CoreError::NotFound { .. }) => Ok(()),
+            Err(error) => Err(error),
+        }
     }
 
     fn resolve_managed_path(&self, managed_path: &str) -> Result<PathBuf, CoreError> {
