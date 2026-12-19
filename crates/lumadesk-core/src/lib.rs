@@ -12,6 +12,7 @@ mod frames;
 mod gallery;
 mod importer;
 mod media;
+mod migration;
 mod overlays;
 mod scenes;
 mod settings;
@@ -36,6 +37,7 @@ pub use gallery::{
     Gallery, GalleryAsset, GalleryCatalog, GalleryCatalogSource, GalleryItem, LoadedGalleryCatalog,
 };
 pub use importer::Library;
+pub use migration::migrate_legacy_data;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

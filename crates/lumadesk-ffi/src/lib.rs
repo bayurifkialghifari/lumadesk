@@ -50,6 +50,16 @@ impl From<CoreError> for MuMoDeskError {
 
 type Result<T> = std::result::Result<T, MuMoDeskError>;
 
+/// One-time copy of a `LumaDesk` data folder into a new, empty `data_root`; call it before `open`.
+/// Returns `false` when there was nothing to migrate. The legacy folder is never modified.
+#[uniffi::export]
+pub fn migrate_legacy_data(legacy_root: String, data_root: String) -> Result<bool> {
+    Ok(lumadesk_core::migrate_legacy_data(
+        Path::new(&legacy_root),
+        Path::new(&data_root),
+    )?)
+}
+
 fn path_string(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }

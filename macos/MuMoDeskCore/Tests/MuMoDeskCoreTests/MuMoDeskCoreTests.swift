@@ -129,3 +129,36 @@ func opensACopyOfLumaDeskV070Data() throws {
     #expect(after[.modificationDate] as? Date == before[.modificationDate] as? Date)
     #expect(after[.size] as? Int == before[.size] as? Int)
 }
+
+/// Migrates a copy of a real v0.7.0 data folder into a fresh MuMoDesk folder.
+@Test(.enabled(if: ProcessInfo.processInfo.environment[legacyDataKey] != nil))
+func migratesACopyOfLumaDeskV070Data() throws {
+    let fileManager = FileManager.default
+    let original = URL(
+        fileURLWithPath: try #require(ProcessInfo.processInfo.environment[legacyDataKey]))
+    let scratch = try temporaryDirectory()
+    defer { try? fileManager.removeItem(at: scratch) }
+    let legacy = scratch.appendingPathComponent("app.lumadesk.desktop")
+    try fileManager.createDirectory(at: legacy, withIntermediateDirectories: true)
+    for name in try fileManager.contentsOfDirectory(atPath: original.path) where name != "models" {
+        try fileManager.copyItem(
+            at: original.appendingPathComponent(name), to: legacy.appendingPathComponent(name))
+    }
+    let expected = try MuMoDeskCore.open(dataRoot: legacy.path)
+    let expectedMedia = try expected.listMedia(query: allMedia)
+    let expectedOverlays = try expected.listOverlays()
+    let data = scratch.appendingPathComponent("app.mumodesk.desktop")
+
+    #expect(try migrateLegacyData(legacyRoot: legacy.path, dataRoot: data.path))
+    #expect(try !migrateLegacyData(legacyRoot: legacy.path, dataRoot: data.path))
+
+    let core = try MuMoDeskCore.open(dataRoot: data.path)
+    let media = try core.listMedia(query: allMedia)
+    #expect(media.items.map(\.id) == expectedMedia.items.map(\.id))
+    for item in media.items {
+        #expect(fileManager.fileExists(atPath: try core.managedMediaPath(id: item.id)))
+        #expect(fileManager.fileExists(atPath: try core.thumbnailPath(id: item.id)))
+    }
+    #expect(try core.listOverlays().map(\.id) == expectedOverlays.map(\.id))
+    #expect(!fileManager.fileExists(atPath: data.appendingPathComponent("models").path))
+}
