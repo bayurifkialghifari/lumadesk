@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/lumadesk-core", "src-tauri"]
+members = ["crates/lumadesk-core", "crates/lumadesk-ffi", "src-tauri"]
 resolver = "2"
 
 [workspace.package]

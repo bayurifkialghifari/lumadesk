@@ -52,6 +52,7 @@ const BUNDLED_ASSETS: [(&str, &[u8]); 4] = [
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct GalleryCatalog {
     pub schema_version: u32,
     pub revision: u64,
@@ -60,6 +61,7 @@ pub struct GalleryCatalog {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct GalleryItem {
     pub id: String,
     pub title: String,
@@ -75,6 +77,7 @@ pub struct GalleryItem {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct GalleryAsset {
     pub url: String,
     pub sha256: String,
@@ -84,6 +87,7 @@ pub struct GalleryAsset {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum GalleryCatalogSource {
     Network,
     Cache,
@@ -92,6 +96,7 @@ pub enum GalleryCatalogSource {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct LoadedGalleryCatalog {
     pub catalog: GalleryCatalog,
     pub source: GalleryCatalogSource,

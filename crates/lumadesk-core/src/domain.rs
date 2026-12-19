@@ -28,6 +28,12 @@ macro_rules! uuid_id {
                 self.0.fmt(formatter)
             }
         }
+
+        #[cfg(feature = "uniffi")]
+        uniffi::custom_type!($name, String, {
+            lower: |id| id.0.to_string(),
+            try_lift: |text| Ok(Self(Uuid::parse_str(&text)?)),
+        });
     };
 }
 
@@ -36,8 +42,20 @@ uuid_id!(VariantId);
 uuid_id!(OverlayId);
 uuid_id!(DesktopSceneId);
 
+/// Crosses the Swift boundary as `Date`.
+#[cfg(feature = "uniffi")]
+pub type Timestamp = DateTime<Utc>;
+
+#[cfg(feature = "uniffi")]
+uniffi::custom_type!(Timestamp, std::time::SystemTime, {
+    remote,
+    lower: |time| time.into(),
+    try_lift: |time| Ok(time.into()),
+});
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum AssetKind {
     Still,
     Animation,
@@ -72,6 +90,7 @@ impl AssetKind {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum MediaFormat {
     Gif,
     Apng,
@@ -136,6 +155,7 @@ impl MediaFormat {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct MediaItem {
     pub id: MediaId,
     pub content_hash: String,
@@ -155,6 +175,7 @@ pub struct MediaItem {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct LibraryQuery {
     pub search: Option<String>,
     pub asset_kind: Option<AssetKind>,
@@ -167,6 +188,7 @@ pub struct LibraryQuery {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct MediaPage {
     pub items: Vec<MediaItem>,
     pub total: u64,
@@ -174,6 +196,7 @@ pub struct MediaPage {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum BackgroundRemovalMode {
     None,
     Edge,
@@ -205,6 +228,7 @@ impl BackgroundRemovalMode {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct CropRect {
     pub x: f64,
     pub y: f64,
@@ -214,6 +238,7 @@ pub struct CropRect {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct EditRecipe {
     pub media_id: MediaId,
     pub crop: Option<CropRect>,
@@ -228,6 +253,7 @@ pub struct EditRecipe {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct EditRecipePatch {
     pub crop: Option<Option<CropRect>>,
     pub rotation_degrees: Option<i16>,
@@ -240,6 +266,7 @@ pub struct EditRecipePatch {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum SpritePlaybackMode {
     Loop,
     Once,
@@ -268,6 +295,7 @@ impl SpritePlaybackMode {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct SpriteSequence {
     pub media_id: MediaId,
     pub columns: u32,
@@ -280,6 +308,7 @@ pub struct SpriteSequence {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct SpriteSequenceInput {
     pub media_id: MediaId,
     pub columns: u32,
@@ -291,6 +320,7 @@ pub struct SpriteSequenceInput {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct CreatorChangesInput {
     pub media_id: MediaId,
     pub recipe: EditRecipePatch,
@@ -300,6 +330,7 @@ pub struct CreatorChangesInput {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct CreatorChanges {
     pub recipe: EditRecipe,
     pub sprite_sequence: Option<SpriteSequence>,
@@ -307,6 +338,7 @@ pub struct CreatorChanges {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum VariantKind {
     Preview,
     Export,
@@ -338,6 +370,7 @@ impl VariantKind {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct MediaVariant {
     pub id: VariantId,
     pub media_id: MediaId,
@@ -354,6 +387,7 @@ pub struct MediaVariant {
     clippy::struct_excessive_bools,
     reason = "independent persisted overlay controls are represented as booleans at the command boundary"
 )]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct OverlayInstance {
     pub id: OverlayId,
     pub media_id: MediaId,
@@ -375,6 +409,7 @@ pub struct OverlayInstance {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct NewOverlay {
     pub media_id: MediaId,
     pub monitor_id: Option<String>,
@@ -384,6 +419,7 @@ pub struct NewOverlay {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct OverlayPatch {
     pub monitor_id: Option<Option<String>>,
     pub x: Option<f64>,
@@ -401,6 +437,7 @@ pub struct OverlayPatch {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct OverlayBatchPatch {
     pub is_playing: Option<bool>,
     pub is_active: Option<bool>,
@@ -413,6 +450,7 @@ pub struct OverlayBatchPatch {
     clippy::struct_excessive_bools,
     reason = "scene items preserve independent overlay controls"
 )]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct DesktopSceneItem {
     pub media_id: MediaId,
     pub monitor_name: Option<String>,
@@ -433,6 +471,7 @@ pub struct DesktopSceneItem {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct DesktopScene {
     pub id: DesktopSceneId,
     pub name: String,
@@ -443,6 +482,7 @@ pub struct DesktopScene {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct DesktopSceneSummary {
     pub id: DesktopSceneId,
     pub name: String,
@@ -453,6 +493,7 @@ pub struct DesktopSceneSummary {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct MonitorDescriptor {
     pub name: String,
     pub x: f64,
@@ -468,6 +509,7 @@ pub struct MonitorDescriptor {
     clippy::struct_excessive_bools,
     reason = "replacement rows mirror independent overlay controls"
 )]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct OverlayReplacement {
     pub media_id: MediaId,
     pub monitor_id: Option<String>,
@@ -486,6 +528,7 @@ pub struct OverlayReplacement {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct AppSettings {
     pub theme: String,
     pub launch_at_login: bool,
@@ -514,6 +557,7 @@ impl Default for AppSettings {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ImportOutcome {
     Imported { item: MediaItem },
     Duplicate { item: MediaItem },
@@ -521,6 +565,7 @@ pub enum ImportOutcome {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ImportFailure {
     pub path: String,
     pub code: crate::ErrorCode,
@@ -529,6 +574,7 @@ pub struct ImportFailure {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ImportReport {
     pub outcomes: Vec<ImportOutcome>,
     pub failures: Vec<ImportFailure>,
@@ -536,6 +582,7 @@ pub struct ImportReport {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct DeleteReport {
     pub media_id: MediaId,
     pub overlays_removed: u32,
@@ -544,6 +591,7 @@ pub struct DeleteReport {
 /// Result of shrinking generated caches (thumbnails, frames, masks) toward a byte quota.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct CacheTrimReport {
     /// Media whose generated data was removed, oldest first.
     pub removed_media: Vec<MediaId>,

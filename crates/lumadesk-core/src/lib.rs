@@ -18,6 +18,9 @@ mod settings;
 mod thumbnail;
 mod validation;
 
+#[cfg(feature = "uniffi")]
+uniffi::setup_scaffolding!();
+
 pub use database::SCHEMA_VERSION;
 pub use domain::{
     AppSettings, AssetKind, BackgroundRemovalMode, CacheTrimReport, CreatorChanges,

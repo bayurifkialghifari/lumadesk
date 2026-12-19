@@ -21,6 +21,11 @@ serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["net"] }
 uuid = { version = "1", features = ["serde", "v4"] }
+uniffi = { version = "0.33", optional = true }
+
+[features]
+# Derives UniFFI Swift bindings for the domain types; enabled by crates/lumadesk-ffi.
+uniffi = ["dep:uniffi"]
 
 [dev-dependencies]
 tempfile = "3"
