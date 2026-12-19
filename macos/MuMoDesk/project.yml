@@ -36,6 +36,7 @@ targets:
         ARCHS: arm64
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
+        # Debug builds stay ad-hoc and unhardened; scripts/release-macos.sh signs releases.
         ENABLE_HARDENED_RUNTIME: NO
         GENERATE_INFOPLIST_FILE: NO
     scheme:

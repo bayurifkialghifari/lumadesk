@@ -37,6 +37,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task {
             await model.start()
+            // `-MuMoDeskStartHidden YES` starts with only the menu bar item, the state benchmarks
+            // measure as idle; without Accessibility access the window cannot be closed by a script.
+            if UserDefaults.standard.bool(forKey: "MuMoDeskStartHidden") {
+                NSApp.windows.first { $0.identifier?.rawValue == "main" }?.close()
+            }
             #if DEBUG
             await showDebugScreen()
             #endif
