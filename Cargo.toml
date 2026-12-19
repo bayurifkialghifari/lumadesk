@@ -19,3 +19,12 @@ pedantic = { level = "warn", priority = -1 }
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+# Keep unwinding: worker threads and the future FFI boundary turn third-party panics
+# (image decoding, SQLite) into recoverable errors instead of aborting the process.
+panic = "unwind"

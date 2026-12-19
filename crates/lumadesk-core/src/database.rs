@@ -23,9 +23,15 @@ impl Database {
     fn initialize(connection: Connection) -> Result<Self, CoreError> {
         connection.execute_batch(
             "PRAGMA foreign_keys = ON;
-             PRAGMA journal_mode = WAL;
              PRAGMA busy_timeout = 5000;",
         )?;
+        let journal_mode = connection.query_row("PRAGMA journal_mode = WAL", [], |row| {
+            row.get::<_, String>(0)
+        })?;
+        // NORMAL is only corruption-safe in WAL mode; other journal modes keep the FULL default.
+        if journal_mode.eq_ignore_ascii_case("wal") {
+            connection.execute_batch("PRAGMA synchronous = NORMAL;")?;
+        }
         let mut database = Self { connection };
         database.migrate()?;
         Ok(database)
@@ -107,6 +113,44 @@ mod tests {
     use uuid::Uuid;
 
     use super::{Database, migration_v1, migration_v2, migration_v3, migration_v4};
+
+    const SYNCHRONOUS_NORMAL: i64 = 1;
+    const SYNCHRONOUS_FULL: i64 = 2;
+
+    fn pragma_value<T: rusqlite::types::FromSql>(
+        database: &Database,
+        pragma: &str,
+    ) -> Result<T, rusqlite::Error> {
+        database
+            .connection
+            .query_row(&format!("PRAGMA {pragma}"), [], |row| row.get(0))
+    }
+
+    #[test]
+    fn file_database_uses_wal_with_normal_synchronous() -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::TempDir::new()?;
+        let database = Database::open(&temp.path().join("library.sqlite3"))?;
+
+        assert_eq!(pragma_value::<String>(&database, "journal_mode")?, "wal");
+        assert_eq!(
+            pragma_value::<i64>(&database, "synchronous")?,
+            SYNCHRONOUS_NORMAL
+        );
+        assert_eq!(pragma_value::<i64>(&database, "foreign_keys")?, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn non_wal_database_keeps_full_synchronous() -> Result<(), Box<dyn Error>> {
+        let database = Database::initialize(Connection::open_in_memory()?)?;
+
+        assert_ne!(pragma_value::<String>(&database, "journal_mode")?, "wal");
+        assert_eq!(
+            pragma_value::<i64>(&database, "synchronous")?,
+            SYNCHRONOUS_FULL
+        );
+        Ok(())
+    }
 
     #[test]
     fn migration_v2_defaults_existing_overlays_to_original_background() -> Result<(), Box<dyn Error>>
