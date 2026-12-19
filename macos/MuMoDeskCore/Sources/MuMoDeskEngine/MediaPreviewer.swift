@@ -21,7 +21,7 @@ public final class MediaPreviewer: Sendable {
 
     /// The edited first frame at `width` points.
     public func poster(mediaId: String, width: Double, backingScale: Double) async throws -> CGImage {
-        let (frames, _) = try await render(mediaId, width, backingScale, firstFrameOnly: true)
+        let (frames, _) = try await render(mediaId, width, backingScale, only: 0)
         guard let first = frames.first else { throw MediaDecodingError.frameUnavailable(0) }
         return first
     }
@@ -30,11 +30,11 @@ public final class MediaPreviewer: Sendable {
     public func animation(
         mediaId: String, width: Double, backingScale: Double
     ) async throws -> ([CGImage], PlaybackSchedule) {
-        try await render(mediaId, width, backingScale, firstFrameOnly: false)
+        try await render(mediaId, width, backingScale, only: nil)
     }
 
     private func render(
-        _ mediaId: String, _ width: Double, _ backingScale: Double, firstFrameOnly: Bool
+        _ mediaId: String, _ width: Double, _ backingScale: Double, only index: Int?
     ) async throws -> ([CGImage], PlaybackSchedule) {
         let (core, renderer, masks) = (core, renderer, masks)
         return try await Task.detached(priority: .userInitiated) {
@@ -44,7 +44,7 @@ public final class MediaPreviewer: Sendable {
                 background: BackgroundMode(
                     recipe: source.recipe.backgroundRemoval, quickEdgeRemoval: false),
                 width: width, speed: 1, backingScale: backingScale,
-                firstFrameOnly: firstFrameOnly)
+                only: index)
         }.value
     }
 }

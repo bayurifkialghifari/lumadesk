@@ -25,6 +25,11 @@ final class AppModel {
     var search = "" { didSet { reload() } }
     var selection: Set<String> = []
     var isImporting = false
+    /// The item open in Creator Studio.
+    var editing: MediaItem?
+    var showsInspector = true
+    /// Bumped after edits are saved, so previews redraw.
+    private(set) var editsRevision = 0
     /// Shown as an alert; nil when there is nothing to say.
     var notice: String?
 
@@ -150,6 +155,36 @@ final class AppModel {
         } then: { [weak self] in
             Task { await self?.overlays?.sync() }
         }
+    }
+
+    /// Opens Creator Studio for the one selected item that the engine can draw.
+    func editSelection() {
+        guard selection.count == 1,
+              let item = items.first(where: { selection.contains($0.id) }),
+              MediaPreviewer.canDraw(item.assetKind) else { return }
+        editing = item
+    }
+
+    func replaceTags(_ id: String, _ tags: [String]) {
+        perform { core in _ = try core.replaceTags(id: id, tags: tags) }
+            then: { [weak self] in self?.reload() }
+    }
+
+    /// Loads an item into a Creator Studio session.
+    func creator(for item: MediaItem) async throws -> CreatorModel {
+        guard let core else { throw CancellationError() }
+        return try await CreatorModel.load(core: core, item: item)
+    }
+
+    /// Saves Creator Studio changes, then redraws previews and the item's overlays.
+    func save(_ changes: CreatorChangesInput) async throws {
+        guard let core else { return }
+        _ = try await Task.detached(priority: .userInitiated) {
+            try core.saveCreatorChanges(input: changes)
+        }.value
+        editsRevision += 1
+        reload()
+        await overlays?.sync()
     }
 
     func fileURL(for id: String) -> URL? {

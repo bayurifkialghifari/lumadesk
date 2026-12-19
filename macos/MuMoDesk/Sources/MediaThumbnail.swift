@@ -39,12 +39,12 @@ struct MediaThumbnail: View {
         .frame(width: size.width, height: size.height)
         // shortcut: posters are re-rendered when a card scrolls back into view (a few ms each);
         // add a cache if large collections scroll slowly.
-        .task(id: item.updatedAt) {
+        .task(id: [item.updatedAt.timeIntervalSince1970, Double(model.editsRevision)]) {
             guard MediaPreviewer.canDraw(item.assetKind), let previewer = model.previewer else { return }
             poster = try? await previewer.poster(
                 mediaId: item.id, width: fittedWidth, backingScale: displayScale)
         }
-        .task(id: plays) {
+        .task(id: [plays ? 1 : 0, model.editsRevision]) {
             guard plays, let previewer = model.previewer else {
                 animation = nil  // frees the frames once the pointer leaves
                 return

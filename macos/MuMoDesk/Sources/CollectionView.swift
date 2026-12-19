@@ -57,7 +57,15 @@ struct CollectionView: View {
                 Button("Import", systemImage: "plus") { model.isImporting = true }
                     .help("Import animations")
             }
+            ToolbarItem {
+                Button("Inspector", systemImage: "sidebar.trailing") { model.showsInspector.toggle() }
+                    .help(model.showsInspector ? "Hide Inspector" : "Show Inspector")
+            }
         }
+        .inspector(isPresented: $model.showsInspector) {
+            MediaInspector().inspectorColumnWidth(min: 260, ideal: 300, max: 400)
+        }
+        .sheet(item: $model.editing) { CreatorStudioSheet(item: $0) }
         .dropDestination(for: URL.self) { urls, _ in
             model.importFiles(urls)
             return true
@@ -171,6 +179,12 @@ struct CollectionView: View {
             Button("Add to Desktop", systemImage: "macwindow.badge.plus") { model.addToDesktop(ids) }
                 .disabled(!chosen.contains { MediaPreviewer.canDraw($0.assetKind) })
             Button("Quick Look", systemImage: "eye") { previewURL = model.fileURL(for: chosen[0].id) }
+            if chosen.count == 1 {
+                Button("Edit in Creator Studio…", systemImage: "slider.horizontal.3") {
+                    model.editing = chosen[0]
+                }
+                .disabled(!MediaPreviewer.canDraw(chosen[0].assetKind))
+            }
             Divider()
             if chosen.allSatisfy(\.isFavorite) {
                 Button("Remove from Favorites", systemImage: "heart.slash") { model.setFavorite(ids, false) }

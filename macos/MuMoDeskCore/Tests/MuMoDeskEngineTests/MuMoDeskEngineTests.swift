@@ -254,3 +254,39 @@ func agreesWithTheRustCoreOnGalleryAssets(name: String) throws {
     #expect(try pixel(edited, 0, 0)[3] == 0)
     #expect(near(try pixel(edited, 3, 1), green))
 }
+
+// MARK: - Creator preview
+
+private func sprite(_ id: String, columns: UInt32, rows: UInt32 = 1, frames: UInt32) -> SpriteSequence {
+    SpriteSequence(
+        mediaId: id, columns: columns, rows: rows, frameCount: frames, frameDurationMs: 100,
+        playbackMode: .loop, updatedAt: Date())
+}
+
+@Test func creatorPreviewDrawsDraftRecipesAndSpriteGrids() async throws {
+    let directory = try scratchDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let sheet = directory.appendingPathComponent("sheet.png")
+    try write([try stripes([red, green, blue, white], width: 40, height: 10)], to: sheet, type: .png)
+    let core = try MuMoDeskCore.open(dataRoot: directory.appendingPathComponent("library").path)
+    guard case let .imported(item) = try core.importFile(path: sheet.path) else {
+        Issue.record("import failed"); return
+    }
+    let preview = try CreatorPreview(core: core, mediaId: item.id)
+    let grid = sprite(item.id, columns: 4, frames: 4)
+    #expect(try await preview.frameCount(sprite: nil) == 1)
+    #expect(try await preview.frameCount(sprite: grid) == 4)
+
+    let third = try await preview.render(
+        recipe: recipe(), sprite: grid, index: 2, width: 10, backingScale: 1)
+    #expect((third.width, third.height) == (10, 10))
+    #expect(near(try pixel(third, 5, 5), blue))
+
+    let turned = try await preview.render(
+        recipe: recipe(rotation: 90), sprite: nil, index: 0, width: 40, backingScale: 1)
+    #expect((turned.width, turned.height) == (10, 40), "the draft recipe, not the saved one")
+    let dark = try await preview.render(
+        recipe: recipe(brightness: 0), sprite: grid, index: 9, width: 10, backingScale: 1)
+    #expect(near(try pixel(dark, 5, 5), [0, 0, 0, 255]), "an index past the end shows the last frame")
+    #expect(try core.editRecipe(id: item.id).rotationDegrees == 0, "previews save nothing")
+}

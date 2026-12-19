@@ -142,3 +142,44 @@ private func ringImage() throws -> CGImage {
     #expect(files.filter { $0.hasSuffix(".png") }.count == variants.count)
     #expect(!files.contains { $0.hasSuffix(".part") })
 }
+
+/// Masks for one file cut into two grids come from each grid's own frames.
+@Test func masksFollowTheSpriteGridTheyAreAskedFor() async throws {
+    let (core, root) = try library()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let jelly = try #require(CGImageSourceCreateWithURL(
+        galleryRoot.appendingPathComponent("moon-jelly.png") as CFURL, nil)
+        .flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+    let context = try #require(CGContext(
+        data: nil, width: jelly.width * 2, height: jelly.height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: jelly.width * 2, height: jelly.height))
+    context.draw(jelly, in: CGRect(x: 0, y: 0, width: jelly.width, height: jelly.height))
+    let sheetURL = root.appendingPathComponent("sheet.png")
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let destination = try #require(CGImageDestinationCreateWithURL(
+        sheetURL as CFURL, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+    #expect(CGImageDestinationFinalize(destination))
+    guard case let .imported(item) = try core.importFile(path: sheetURL.path) else {
+        Issue.record("import failed"); return
+    }
+
+    let saved = try OverlaySource.load(core: core, mediaId: item.id)
+    func cut(_ columns: UInt32) -> OverlaySource {
+        OverlaySource(
+            mediaId: saved.mediaId, contentHash: saved.contentHash, url: saved.url,
+            recipe: saved.recipe,
+            sprite: SpriteSequence(
+                mediaId: item.id, columns: columns, rows: 1, frameCount: 1, frameDurationMs: 100,
+                playbackMode: .loop, updatedAt: Date()),
+            imageSize: saved.imageSize)
+    }
+    let store = MaskStore(core: core)
+    let half = try #require(try await store.mask(for: cut(2), index: 0, quality: false))
+    let whole = try #require(try await store.mask(for: cut(1), index: 0, quality: false))
+    #expect(half.width == jelly.width)
+    #expect(whole.width == min(jelly.width * 2, Int(MaskStore.fastMaskMaxPixelSize)))
+}

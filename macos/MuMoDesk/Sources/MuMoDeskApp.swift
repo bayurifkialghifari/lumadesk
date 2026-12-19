@@ -16,6 +16,15 @@ struct MuMoDeskApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Import…") { model.isImporting = true }
                     .keyboardShortcut("o")
+                Button("Edit in Creator Studio…") { model.editSelection() }
+                    .keyboardShortcut("e")
+                    .disabled(model.selection.count != 1)
+            }
+            CommandGroup(after: .sidebar) {
+                Button(model.showsInspector ? "Hide Inspector" : "Show Inspector") {
+                    model.showsInspector.toggle()
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
             }
         }
     }

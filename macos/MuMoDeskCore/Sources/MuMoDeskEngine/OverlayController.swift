@@ -199,7 +199,15 @@ struct OverlaySource: Sendable {
     var dataRoot: URL { url.deletingLastPathComponent().deletingLastPathComponent() }
     let recipe: EditRecipe
     let sprite: SpriteSequence?
-    let frameSize: CGSize
+    /// The whole image; a sprite sheet's frames are one grid cell of it.
+    let imageSize: CGSize
+
+    var frameSize: CGSize {
+        guard let sprite else { return imageSize }
+        return CGSize(
+            width: (imageSize.width / Double(max(sprite.columns, 1))).rounded(.down),
+            height: (imageSize.height / Double(max(sprite.rows, 1))).rounded(.down))
+    }
 
     private static let log = Logger(subsystem: "app.mumodesk.desktop", category: "masks")
 
@@ -208,21 +216,17 @@ struct OverlaySource: Sendable {
     static func load(core: MuMoDeskCore, mediaId: String) throws -> OverlaySource {
         let item = try core.mediaItem(id: mediaId)
         let sprite = try core.spriteSequence(id: mediaId)
-        let frameSize = sprite.map {
-            CGSize(
-                width: Double(item.width / max($0.columns, 1)),
-                height: Double(item.height / max($0.rows, 1)))
-        } ?? CGSize(width: Double(item.width), height: Double(item.height))
         return OverlaySource(
             mediaId: mediaId, contentHash: item.contentHash,
             url: URL(fileURLWithPath: try core.managedMediaPath(id: mediaId)),
-            recipe: try core.editRecipe(id: mediaId), sprite: sprite, frameSize: frameSize)
+            recipe: try core.editRecipe(id: mediaId), sprite: sprite,
+            imageSize: CGSize(width: Double(item.width), height: Double(item.height)))
     }
 
     /// Decodes, masks, and edits every frame at the crop-aware scale for `width` points.
     func render(
         renderer: EditRenderer, masks: MaskStore, background: BackgroundMode, width: Double,
-        speed: Double, backingScale: Double, firstFrameOnly: Bool = false
+        speed: Double, backingScale: Double, only index: Int? = nil
     ) async throws -> ([CGImage], PlaybackSchedule) {
         let media = try MediaFrames(url: url, sprite: sprite)
         let scale = FrameBudget.scale(
@@ -231,9 +235,9 @@ struct OverlaySource: Sendable {
                 backingScale: backingScale),
             editedSize: editedSize, frameCount: media.frameCount)
         var frames: [CGImage] = []
-        let count = firstFrameOnly ? 1 : media.frameCount
-        frames.reserveCapacity(count)
-        for index in 0..<count {
+        let indices = index.map { [min($0, media.frameCount - 1)] } ?? Array(0..<media.frameCount)
+        frames.reserveCapacity(indices.count)
+        for index in indices {
             try Task.checkCancellation()
             let frame = try media.frame(at: index, scale: scale)
             let mask = await self.mask(for: frame, index: index, background: background, masks: masks)
@@ -247,7 +251,7 @@ struct OverlaySource: Sendable {
 
     /// A Vision mask when asked for, else (or when Vision finds or manages nothing) the edge mask,
     /// as v0.7.0 fell back to edge removal until its AI masks were ready.
-    private func mask(
+    func mask(
         for frame: CGImage, index: Int, background: BackgroundMode, masks: MaskStore
     ) async -> CGImage? {
         switch background {

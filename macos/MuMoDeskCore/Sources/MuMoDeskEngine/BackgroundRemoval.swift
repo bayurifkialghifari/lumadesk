@@ -152,7 +152,8 @@ public actor MaskStore {
 
     private let core: MuMoDeskCore
     private let context = CIContext(options: [.workingColorSpace: NSNull()])
-    private var media: [URL: MediaFrames] = [:]
+    /// One decoder per file and sprite grid: the same file cut into another grid has other frames.
+    private var media: [String: MediaFrames] = [:]
 
     public init(core: MuMoDeskCore) {
         self.core = core
@@ -164,8 +165,9 @@ public actor MaskStore {
         let url = source.dataRoot.appendingPathComponent(relative)
         if let cached = Self.load(url) { return cached }
 
-        let frames = try media[source.url] ?? MediaFrames(url: source.url, sprite: source.sprite)
-        media[source.url] = frames
+        let decoderKey = url.deletingLastPathComponent().path
+        let frames = try media[decoderKey] ?? MediaFrames(url: source.url, sprite: source.sprite)
+        media[decoderKey] = frames
         let longest = max(frames.frameSize.width, frames.frameSize.height)
         let scale = quality ? 1 : min(1, Self.fastMaskMaxPixelSize / max(longest, 1))
         let frame = try frames.frame(at: index, scale: scale)

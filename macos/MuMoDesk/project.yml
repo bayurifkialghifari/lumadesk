@@ -44,7 +44,7 @@ targets:
   MuMoDeskTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests, Sources/AppModel.swift]
+    sources: [Tests, Sources/AppModel.swift, Sources/CreatorModel.swift]
     dependencies:
       - package: MuMoDeskCore
         product: MuMoDeskCore
