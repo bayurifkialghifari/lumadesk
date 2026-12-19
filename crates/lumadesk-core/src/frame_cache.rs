@@ -2,6 +2,7 @@ use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
+    sync::{Arc, Mutex},
 };
 
 use scopeguard::{ScopeGuard, guard};
@@ -10,14 +11,19 @@ use crate::{
     CoreError, FrameAsset, FrameBatch, FrameBatchRequest, MediaId, MediaItem, SpriteSequence,
     frame_decoder,
     frame_manifest::{FrameManifest, frame_path},
+    lock,
 };
 
 const MAX_BATCH_SIZE: u32 = 64;
 
+/// One lock per media: a media's cache is built once even under concurrent requests, while
+/// different media build in parallel.
+type ManifestSlot = Arc<Mutex<Option<FrameManifest>>>;
+
 #[derive(Debug)]
 pub(crate) struct FrameCache {
     root: PathBuf,
-    manifests: HashMap<MediaId, FrameManifest>,
+    slots: Mutex<HashMap<MediaId, ManifestSlot>>,
 }
 
 impl FrameCache {
@@ -26,12 +32,12 @@ impl FrameCache {
         remove_stale_directories(&root)?;
         Ok(Self {
             root,
-            manifests: HashMap::new(),
+            slots: Mutex::new(HashMap::new()),
         })
     }
 
     pub(crate) fn batch(
-        &mut self,
+        &self,
         item: &MediaItem,
         source: &Path,
         sequence: Option<&SpriteSequence>,
@@ -46,26 +52,27 @@ impl FrameCache {
                 .offset
                 .saturating_add(request.limit)
                 .min(item.frame_count);
-        let manifest_is_current = self
-            .manifests
-            .get(&item.id)
+        let slot = self.slot(item.id);
+        let mut manifest = lock(&slot);
+        let manifest_is_current = manifest
+            .as_ref()
             .map(|manifest| manifest.is_valid_for(&cache_dir, item, &configuration, requested))
             .transpose()?
             .unwrap_or(false);
         if !manifest_is_current {
-            self.manifests.remove(&item.id);
-            let manifest = self.load_or_build(item, source, sequence, &configuration)?;
-            self.manifests.insert(item.id, manifest);
+            *manifest = None;
+            *manifest = Some(self.load_or_build(item, source, sequence, &configuration)?);
         }
-        let manifest = self
-            .manifests
-            .get(&item.id)
+        let manifest = manifest
+            .as_ref()
             .ok_or_else(|| CoreError::InvalidData("The frame manifest is unavailable.".into()))?;
         build_batch(&self.root, item, manifest, request)
     }
 
-    pub(crate) fn remove(&mut self, id: MediaId) -> Result<(), CoreError> {
-        self.manifests.remove(&id);
+    pub(crate) fn remove(&self, id: MediaId) -> Result<(), CoreError> {
+        let slot = self.slot(id);
+        let mut manifest = lock(&slot);
+        *manifest = None;
         let path = self.root.join(id.to_string());
         if path.exists() {
             fs::remove_dir_all(path)?;
@@ -73,13 +80,22 @@ impl FrameCache {
         Ok(())
     }
 
-    pub(crate) fn clear_all(&mut self) -> Result<(), CoreError> {
-        self.manifests.clear();
+    pub(crate) fn clear_all(&self) -> Result<(), CoreError> {
+        // Holding the map lock blocks new builds; holding every slot waits out running ones.
+        let slots = lock(&self.slots);
+        let mut manifests = slots.values().map(|slot| lock(slot)).collect::<Vec<_>>();
+        for manifest in &mut manifests {
+            **manifest = None;
+        }
         if self.root.exists() {
             fs::remove_dir_all(&self.root)?;
         }
         fs::create_dir_all(&self.root)?;
         Ok(())
+    }
+
+    fn slot(&self, id: MediaId) -> ManifestSlot {
+        Arc::clone(lock(&self.slots).entry(id).or_default())
     }
 
     fn load_or_build(

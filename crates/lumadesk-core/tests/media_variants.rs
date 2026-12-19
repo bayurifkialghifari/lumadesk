@@ -33,7 +33,7 @@ fn generated_variants_are_upserted_and_removed_by_literal_prefix() -> Result<(),
     let temp = TempDir::new()?;
     let source = temp.path().join("subject.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
 
     let original = library.upsert_media_variant(
@@ -85,7 +85,7 @@ fn sprite_changes_remove_cached_masks_and_variant_records() -> Result<(), Box<dy
     let data_root = temp.path().join("data");
     let source = temp.path().join("sheet.png");
     write_png(&source)?;
-    let mut library = Library::open(&data_root)?;
+    let library = Library::open(&data_root)?;
     let item = imported(library.import_file(&source)?)?;
     library.set_sprite_sequence(&SpriteSequenceInput {
         media_id: item.id,
@@ -119,7 +119,7 @@ fn clearing_generated_cache_removes_mask_files_and_records() -> Result<(), Box<d
     let data_root = temp.path().join("data");
     let source = temp.path().join("subject.png");
     write_png(&source)?;
-    let mut library = Library::open(&data_root)?;
+    let library = Library::open(&data_root)?;
     let item = imported(library.import_file(&source)?)?;
     let relative_path = format!("masks/quality/{}/source/00000000.png", item.id);
     write_mask(&data_root, &relative_path)?;

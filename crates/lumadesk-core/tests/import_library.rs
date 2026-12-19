@@ -45,7 +45,7 @@ fn imports_static_and_animated_media_with_real_metadata() -> Result<(), Box<dyn 
     let gif = temp.path().join("blink.gif");
     write_png(&png)?;
     write_gif(&gif)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
 
     let png_item = imported(library.import_file(&png)?)?;
     let gif_item = imported(library.import_file(&gif)?)?;
@@ -70,7 +70,7 @@ fn duplicate_import_reuses_catalog_item_and_managed_file() -> Result<(), Box<dyn
     write_png(&first)?;
     fs::copy(&first, &second)?;
     let data = temp.path().join("data");
-    let mut library = Library::open(&data)?;
+    let library = Library::open(&data)?;
     let original = imported(library.import_file(&first)?)?;
 
     let duplicate = library.import_file(&second)?;
@@ -94,7 +94,7 @@ fn metadata_import_stores_gallery_name_tags_and_reports_existing_hashes()
     let temp = TempDir::new()?;
     let source = temp.path().join("catalog.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
 
     let item = imported(library.import_file_with_metadata(
         &source,
@@ -117,7 +117,7 @@ fn rejected_media_leaves_no_row_or_partial_file() -> Result<(), Box<dyn Error>> 
     let broken = temp.path().join("broken.png");
     fs::write(&broken, b"not a real image")?;
     let data = temp.path().join("data");
-    let mut library = Library::open(&data)?;
+    let library = Library::open(&data)?;
 
     assert!(library.import_file(&broken).is_err());
     assert_eq!(library.list_media(&LibraryQuery::default())?.total, 0);
@@ -130,7 +130,7 @@ fn deleting_media_cascades_overlays_without_touching_source() -> Result<(), Box<
     let temp = TempDir::new()?;
     let source = temp.path().join("source.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
     let overlay = library.create_overlay(&NewOverlay {
         media_id: item.id,
@@ -160,7 +160,7 @@ fn duplicated_overlay_copies_controls_at_the_requested_position() -> Result<(), 
     let temp = TempDir::new()?;
     let source = temp.path().join("source.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
     let overlay = library.create_overlay(&NewOverlay {
         media_id: item.id,
@@ -231,7 +231,7 @@ fn desktop_scene_lifecycle_uses_explicit_snapshots_and_unique_names() -> Result<
     let temp = TempDir::new()?;
     let source = temp.path().join("scene.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let media = imported(library.import_file(&source)?)?;
     let original_item = scene_item(media.id);
 
@@ -283,7 +283,7 @@ fn deleting_media_cascades_scene_items_but_keeps_the_scene() -> Result<(), Box<d
     let temp = TempDir::new()?;
     let source = temp.path().join("scene-cascade.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let media = imported(library.import_file(&source)?)?;
     let scene = library.create_desktop_scene("Cascade", &[scene_item(media.id)])?;
 
@@ -299,7 +299,7 @@ fn replacing_and_batch_patching_overlays_are_atomic() -> Result<(), Box<dyn Erro
     let temp = TempDir::new()?;
     let source = temp.path().join("replacement.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let media = imported(library.import_file(&source)?)?;
     let existing = library.create_overlay(&NewOverlay {
         media_id: media.id,
@@ -349,7 +349,7 @@ fn catalog_edits_preserve_managed_file_and_drive_filters() -> Result<(), Box<dyn
     let temp = TempDir::new()?;
     let source = temp.path().join("original-name.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let original = imported(library.import_file(&source)?)?;
     let managed_path = library.managed_media_path(original.id)?;
 
@@ -385,7 +385,7 @@ fn edit_recipes_and_sprite_metadata_preserve_imported_source() -> Result<(), Box
     let source = temp.path().join("sheet.png");
     write_png(&source)?;
     let source_bytes = fs::read(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
     let managed_path = library.managed_media_path(item.id)?;
     let managed_bytes = fs::read(&managed_path)?;
@@ -438,7 +438,7 @@ fn creator_save_validates_before_committing_recipe_and_sprite() -> Result<(), Bo
     let temp = TempDir::new()?;
     let source = temp.path().join("creator-sheet.png");
     write_png(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
     let original_recipe = library.edit_recipe(item.id)?;
 

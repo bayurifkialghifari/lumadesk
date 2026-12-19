@@ -28,3 +28,11 @@ pub use domain::{
 pub use error::{ApiError, CoreError, ErrorCode};
 pub use frames::{FrameAsset, FrameBatch, FrameBatchRequest};
 pub use importer::Library;
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+/// Locks shared state and recovers after a panicked holder: an open `SQLite` transaction rolls
+/// back when dropped, and cached frame manifests are re-validated before use.
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}

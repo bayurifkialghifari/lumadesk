@@ -53,7 +53,7 @@ fn decodes_animation_into_bounded_batches_with_original_timing() -> Result<(), B
     let temp = TempDir::new()?;
     let source = temp.path().join("blink.gif");
     write_gif(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
 
     let first = library.frame_batch(
@@ -89,7 +89,7 @@ fn rebuilds_a_warm_cache_when_a_requested_frame_file_is_missing() -> Result<(), 
     let temp = TempDir::new()?;
     let source = temp.path().join("heal.gif");
     write_gif(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
     let request = FrameBatchRequest {
         offset: 0,
@@ -116,7 +116,7 @@ fn reuses_complete_disk_cache_after_reopening_library() -> Result<(), Box<dyn Er
     let source = temp.path().join("cache.gif");
     let data = temp.path().join("data");
     write_gif(&source)?;
-    let mut library = Library::open(&data)?;
+    let library = Library::open(&data)?;
     let item = imported(library.import_file(&source)?)?;
     let managed = library.managed_media_path(item.id)?;
     library.frame_batch(
@@ -129,7 +129,7 @@ fn reuses_complete_disk_cache_after_reopening_library() -> Result<(), Box<dyn Er
     drop(library);
     fs::remove_file(managed)?;
 
-    let mut reopened = Library::open(&data)?;
+    let reopened = Library::open(&data)?;
     let batch = reopened.frame_batch(
         item.id,
         FrameBatchRequest {
@@ -153,7 +153,7 @@ fn rejects_unbounded_frame_batch_requests() -> Result<(), Box<dyn Error>> {
     let temp = TempDir::new()?;
     let source = temp.path().join("limit.gif");
     write_gif(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
 
     let result = library.frame_batch(
@@ -173,7 +173,7 @@ fn extracts_sprite_sheet_cells_in_reading_order() -> Result<(), Box<dyn Error>> 
     let temp = TempDir::new()?;
     let source = temp.path().join("sprite.png");
     write_sprite_sheet(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
     library.set_sprite_sequence(&SpriteSequenceInput {
         media_id: item.id,
@@ -217,7 +217,7 @@ fn rebuilds_an_in_memory_manifest_after_sprite_playback_changes() -> Result<(), 
     let temp = TempDir::new()?;
     let source = temp.path().join("sprite.png");
     write_sprite_sheet(&source)?;
-    let mut library = Library::open(temp.path().join("data"))?;
+    let library = Library::open(temp.path().join("data"))?;
     let item = imported(library.import_file(&source)?)?;
 
     let source_batch = library.frame_batch(
@@ -281,7 +281,7 @@ fn clearing_generated_cache_preserves_imported_media() -> Result<(), Box<dyn Err
     let source = temp.path().join("animated.gif");
     write_gif(&source)?;
     let data_root = temp.path().join("data");
-    let mut library = Library::open(&data_root)?;
+    let library = Library::open(&data_root)?;
     let item = imported(library.import_file(&source)?)?;
     let managed_path = library.managed_media_path(item.id)?;
     let first_batch = library.frame_batch(
