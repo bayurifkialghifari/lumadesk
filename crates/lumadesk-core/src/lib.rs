@@ -9,6 +9,7 @@ mod frame_cache;
 mod frame_decoder;
 mod frame_manifest;
 mod frames;
+mod gallery;
 mod importer;
 mod media;
 mod overlays;
@@ -28,6 +29,9 @@ pub use domain::{
 };
 pub use error::{ApiError, CoreError, ErrorCode};
 pub use frames::{FrameAsset, FrameBatch, FrameBatchRequest};
+pub use gallery::{
+    Gallery, GalleryAsset, GalleryCatalog, GalleryCatalogSource, GalleryItem, LoadedGalleryCatalog,
+};
 pub use importer::Library;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};

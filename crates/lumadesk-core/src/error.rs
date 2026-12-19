@@ -14,6 +14,7 @@ pub enum ErrorCode {
     InvalidData,
     NotFound,
     SchemaTooNew,
+    Network,
 }
 
 impl ErrorCode {
@@ -28,6 +29,7 @@ impl ErrorCode {
             Self::InvalidData => "invalid_data",
             Self::NotFound => "not_found",
             Self::SchemaTooNew => "schema_too_new",
+            Self::Network => "network",
         }
     }
 }
@@ -50,6 +52,8 @@ pub enum CoreError {
     NotFound { entity: &'static str, id: String },
     #[error("database version {found} is newer than supported version {supported}")]
     SchemaTooNew { found: u32, supported: u32 },
+    #[error("network request failed: {0}")]
+    Network(String),
 }
 
 impl CoreError {
@@ -64,6 +68,7 @@ impl CoreError {
             Self::InvalidData(_) => ErrorCode::InvalidData,
             Self::NotFound { .. } => ErrorCode::NotFound,
             Self::SchemaTooNew { .. } => ErrorCode::SchemaTooNew,
+            Self::Network(_) => ErrorCode::Network,
         }
     }
 
@@ -80,6 +85,9 @@ impl CoreError {
             Self::SchemaTooNew { .. } => {
                 "This data was created by a newer version of LumaDesk. Update the app before opening it."
                     .into()
+            }
+            Self::Network(_) => {
+                "The server could not be reached. Check your connection and try again.".into()
             }
         }
     }
