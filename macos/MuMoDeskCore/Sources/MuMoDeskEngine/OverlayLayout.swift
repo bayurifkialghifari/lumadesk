@@ -37,7 +37,8 @@ public struct PlaybackSchedule: Equatable, Sendable {
 
     /// Frame indices in play order for one cycle.
     public let frames: [Int]
-    /// Start of each entry in `frames`, as a fraction of `duration`.
+    /// Start of each entry in `frames` as a fraction of `duration`, then 1. A discrete keyframe
+    /// animation needs that closing entry: without it Core Animation never shows the last frame.
     public let keyTimes: [Double]
     /// One cycle, in seconds.
     public let duration: Double
@@ -59,7 +60,7 @@ public struct PlaybackSchedule: Equatable, Sendable {
         keyTimes = delays.map { delay in
             defer { start += delay }
             return total > 0 ? start / total : 0
-        }
+        } + [1]
         frames = order
         duration = total / 1000
         repeats = mode != .once

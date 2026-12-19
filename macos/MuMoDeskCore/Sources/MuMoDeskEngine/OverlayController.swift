@@ -16,6 +16,9 @@ public final class OverlayController {
     private let renderer = EditRenderer()
     private let masks: MaskStore
     private var panels: [String: Entry] = [:]
+    /// Renders by key, shared by overlays that show the same pixels (one set of frames in memory,
+    /// one render); dropped, and stopped if still running, once no overlay uses them.
+    private var renders: [RenderKey: Task<([IOSurface], PlaybackSchedule), Error>] = [:]
     private static let log = Logger(subsystem: "app.mumodesk.desktop", category: "overlays")
 
     private struct Entry {
@@ -25,7 +28,7 @@ public final class OverlayController {
     }
 
     /// Anything that changes the pixels; other overlay fields are applied without re-decoding.
-    struct RenderKey: Equatable, Sendable {
+    struct RenderKey: Hashable, Sendable {
         let mediaId: String
         let width: Double
         let recipe: Date
@@ -99,6 +102,11 @@ public final class OverlayController {
             }
             panels[overlay.id] = entry
         }
+        let used = Set(panels.values.compactMap(\.renderKey))
+        for (key, render) in renders where !used.contains(key) {
+            render.cancel()
+            renders[key] = nil
+        }
     }
 
     /// Waits for every pending render; for tests and the demo.
@@ -117,17 +125,21 @@ public final class OverlayController {
     }
 
     private func render(panel: OverlayPanel, source: OverlaySource, key: RenderKey) -> Task<Void, Never> {
-        let renderer = renderer
-        let masks = masks
+        let (renderer, masks) = (renderer, masks)
+        let shared = renders[key] ?? Task.detached(priority: .userInitiated) {
+            let (images, schedule) = try await source.render(
+                renderer: renderer, masks: masks, background: key.background,
+                width: key.width, speed: key.speed, backingScale: key.backingScale)
+            return (try images.map(FrameSurface.make), schedule)
+        }
+        renders[key] = shared
         return Task { [weak self] in
             do {
-                let (frames, schedule) = try await Task.detached(priority: .userInitiated) {
-                    try await source.render(
-                        renderer: renderer, masks: masks, background: key.background,
-                        width: key.width, speed: key.speed, backingScale: key.backingScale)
-                }.value
+                let (frames, schedule) = try await shared.value
                 guard !Task.isCancelled else { return }
                 panel.show(frames: frames, schedule: schedule)
+            } catch is CancellationError {
+                // No overlay wants these frames any more.
             } catch {
                 self?.report(error)
             }

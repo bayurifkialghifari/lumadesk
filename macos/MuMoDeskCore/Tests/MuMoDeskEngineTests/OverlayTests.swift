@@ -29,11 +29,12 @@ import Testing
     // 100/2, 100/2, then the 16 ms floor for 0 ms and 25 ms frames.
     #expect(loop.duration == Double(50 + 50 + 16 + 25) / 1000)
     #expect(loop.keyTimes.first == 0)
+    #expect(loop.keyTimes.count == loop.frames.count + 1 && loop.keyTimes.last == 1)
     #expect(loop.repeats)
 
     let pingPong = PlaybackSchedule(durationsMs: [40, 40, 40, 40], speed: 1, mode: .pingPong)
     #expect(pingPong.frames == [0, 1, 2, 3, 2, 1])
-    #expect(pingPong.keyTimes == [0.0, 1, 2, 3, 4, 5].map { $0 / 6 })
+    #expect(pingPong.keyTimes == [0.0, 1, 2, 3, 4, 5, 6].map { $0 / 6 })
 
     let once = PlaybackSchedule(durationsMs: [40, 40], speed: 1, mode: .once)
     #expect(!once.repeats)
@@ -96,7 +97,7 @@ private func eventually(
     let animation = try #require(
         panel.contentLayer.animation(forKey: "frames") as? CAKeyframeAnimation)
     #expect(animation.values?.count == Int(item.frameCount))
-    let frame = try #require(animation.values?.first as! CGImage?)
+    let frame = try #require(animation.values?.first as? IOSurface)
     // Crop-aware decode: 160 pt on this screen's backing scale, never above the source size.
     let backing = Double(panel.screen?.backingScaleFactor ?? 2)
     #expect(Double(frame.width) <= min(Double(item.width), 160 * backing) + 1)
@@ -107,6 +108,12 @@ private func eventually(
 
     panel.onAction?(.duplicate)
     #expect(try await eventually { controller.overlayIDs.count == 2 })
+    // The copy shows the same pixels, so it plays the very same frames instead of a second set.
+    await controller.waitForRendering()
+    let copyID = try #require(controller.overlayIDs.first { $0 != overlay.id })
+    let copy = try #require(controller.panel(for: copyID)?.contentLayer
+        .animation(forKey: "frames") as? CAKeyframeAnimation)
+    #expect((copy.values?.first as? IOSurface) === frame)
 
     panel.onAction?(.close)
     #expect(try await eventually { controller.overlayIDs.count == 1 })
@@ -138,4 +145,32 @@ private func eventually(
     #expect(frames.count == Int(item.frameCount))
     #expect(schedule.repeats)
     #expect(!MediaPreviewer.canDraw(.video) && !MediaPreviewer.canDraw(.audio))
+}
+
+@Test func frameSurfacesKeepPixelsAndColourSpace() throws {
+    // RGBA, premultiplied: opaque red, half-transparent green, clear, opaque white.
+    let rgba: [UInt8] = [255, 0, 0, 255, 0, 128, 0, 128, 0, 0, 0, 0, 255, 255, 255, 255]
+    let space = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+    let provider = try #require(CGDataProvider(data: Data(rgba) as CFData))
+    let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+    let image = try #require(CGImage(
+        width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8, space: space,
+        bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: false,
+        intent: .defaultIntent))
+
+    let surface = try FrameSurface.make(image)
+    surface.lock(options: .readOnly, seed: nil)
+    defer { surface.unlock(options: .readOnly, seed: nil) }
+    var bgra: [UInt8] = []
+    for row in 0..<2 {
+        let start = surface.baseAddress.advanced(by: row * surface.bytesPerRow)
+        bgra += Array(UnsafeRawBufferPointer(start: start, count: 8))
+    }
+    var expected: [UInt8] = []
+    for pixel in stride(from: 0, to: rgba.count, by: 4) {
+        expected += [rgba[pixel + 2], rgba[pixel + 1], rgba[pixel], rgba[pixel + 3]]
+    }
+    #expect(bgra == expected)
+    let tag = IOSurfaceCopyValue(surface, kIOSurfaceColorSpace)
+    #expect(tag.flatMap { CGColorSpace(propertyListPlist: $0) }?.name == CGColorSpace.displayP3)
 }

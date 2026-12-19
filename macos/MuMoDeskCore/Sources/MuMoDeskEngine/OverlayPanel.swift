@@ -95,7 +95,7 @@ final class OverlayPanel: NSPanel {
     }
 
     /// Shows `frames` in `schedule` order; a single frame is shown as a still image.
-    func show(frames: [CGImage], schedule: PlaybackSchedule) {
+    func show(frames: [IOSurface], schedule: PlaybackSchedule) {
         contentLayer.play(frames: frames, schedule: schedule)
         setPlaying(isAnimating)
     }

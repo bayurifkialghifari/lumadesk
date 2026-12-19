@@ -50,8 +50,9 @@ public final class MediaPreviewer: Sendable {
 }
 
 extension CALayer {
-    /// Shows `frames` in `schedule` order as layer contents; a single frame is a still image.
-    public func play(frames: [CGImage], schedule: PlaybackSchedule) {
+    /// Shows `frames` (`CGImage`s or `IOSurface`s) in `schedule` order as layer contents; a single
+    /// frame is a still image.
+    public func play<Frame: AnyObject>(frames: [Frame], schedule: PlaybackSchedule) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         removeAnimation(forKey: "frames")
