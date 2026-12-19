@@ -73,8 +73,14 @@ final class OverlayPanel: NSPanel {
         isApplyingFrame = false
     }
 
+    /// Set while the system wants every overlay still; the saved play state is left alone.
+    var systemPaused = false {
+        didSet { setPlaying(isAnimating) }
+    }
+
+    private var isAnimating: Bool { overlayState.isPlaying && !systemPaused }
+
     func apply(_ appearance: OverlayAppearance) {
-        let wasPlaying = overlayState.isPlaying
         overlayState = appearance
         alphaValue = appearance.opacity
         ignoresMouseEvents = appearance.clickThrough
@@ -84,7 +90,7 @@ final class OverlayPanel: NSPanel {
         contentLayer.transform = appearance.flipHorizontal
             ? CATransform3DMakeScale(-1, 1, 1) : CATransform3DIdentity
         CATransaction.commit()
-        if wasPlaying != appearance.isPlaying { setPlaying(appearance.isPlaying) }
+        setPlaying(isAnimating)
         hud.update(appearance)
     }
 
@@ -110,7 +116,7 @@ final class OverlayPanel: NSPanel {
             if !schedule.repeats, let last = schedule.frames.last { contentLayer.contents = frames[last] }
         }
         CATransaction.commit()
-        if !overlayState.isPlaying { setPlaying(false) }
+        setPlaying(isAnimating)
     }
 
     /// Pauses in place (the current frame stays) or resumes from it.

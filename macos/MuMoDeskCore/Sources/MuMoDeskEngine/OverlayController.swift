@@ -35,9 +35,18 @@ public final class OverlayController {
         let background: BackgroundMode
     }
 
-    public init(core: MuMoDeskCore) {
+    private let lifecycle: LifecycleMonitor
+
+    /// Pauses every overlay while the screens sleep, the user session is switched away, or Low
+    /// Power Mode is on.
+    public init(core: MuMoDeskCore, lifecycle: LifecycleMonitor = LifecycleMonitor()) {
         self.core = core
         masks = MaskStore(core: core)
+        self.lifecycle = lifecycle
+        lifecycle.onChange = { [weak self] paused in
+            guard let self else { return }
+            for entry in panels.values { entry.panel.systemPaused = paused }
+        }
     }
 
     public var overlayIDs: [String] { Array(panels.keys) }
@@ -103,6 +112,7 @@ public final class OverlayController {
         let panel = OverlayPanel()
         panel.onAction = { [weak self] action in self?.perform(action, on: id) }
         panel.onMoved = { [weak self] frame in self?.moved(id, to: frame) }
+        panel.systemPaused = lifecycle.isPaused
         return Entry(panel: panel)
     }
 
