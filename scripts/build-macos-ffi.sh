@@ -23,7 +23,7 @@ cd "$root"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 cargo build --locked -p lumadesk-ffi --lib --target "$target" ${cargo_profile[@]+"${cargo_profile[@]}"}
 # The bindgen binary runs on this Mac, so it is built for the host, not $target.
-cargo run --locked -q -p lumadesk-ffi --bin uniffi-bindgen -- \
+cargo run --locked -q -p lumadesk-ffi --features cli --bin uniffi-bindgen -- \
   generate --library "$library" --language swift --out-dir "$work/generated"
 
 mkdir -p "$work/headers"

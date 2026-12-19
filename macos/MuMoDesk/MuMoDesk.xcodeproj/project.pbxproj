@@ -409,6 +409,7 @@
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEPLOYMENT_POSTPROCESSING = YES;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/Info.plist;
@@ -420,6 +421,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.mumodesk.desktop;
 				PRODUCT_NAME = MuMoDesk;
 				SDKROOT = macosx;
+				STRIP_STYLE = all;
 				SWIFT_VERSION = 6.0;
 			};
 			name = Release;

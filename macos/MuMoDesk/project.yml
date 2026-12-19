@@ -39,6 +39,11 @@ targets:
         # Debug builds stay ad-hoc and unhardened; scripts/release-macos.sh signs releases.
         ENABLE_HARDENED_RUNTIME: NO
         GENERATE_INFOPLIST_FILE: NO
+      configs:
+        # Strip the shipped binary's symbol table (Xcode only strips on install otherwise).
+        Release:
+          DEPLOYMENT_POSTPROCESSING: YES
+          STRIP_STYLE: all
     scheme:
       testTargets: [MuMoDeskTests]
   # Not hosted by the app, so a test run never opens the real library.
