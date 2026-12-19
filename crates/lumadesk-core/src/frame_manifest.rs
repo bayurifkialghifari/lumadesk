@@ -1,6 +1,7 @@
 use std::{
     fs::File,
     io::{BufReader, BufWriter, ErrorKind, Write},
+    ops::Range,
     path::{Path, PathBuf},
 };
 
@@ -72,16 +73,18 @@ impl FrameManifest {
         Ok(())
     }
 
+    /// Checks the metadata and that every frame file in `frames` is still on disk.
     pub(super) fn is_valid_for(
         &self,
         cache_dir: &Path,
         item: &MediaItem,
         configuration: &str,
+        frames: Range<u32>,
     ) -> Result<bool, CoreError> {
         if !self.matches_item(item, configuration)? {
             return Ok(false);
         }
-        for index in 0..item.frame_count {
+        for index in frames {
             if !frame_path(cache_dir, index).is_file() {
                 return Ok(false);
             }

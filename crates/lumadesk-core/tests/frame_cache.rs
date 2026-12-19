@@ -85,6 +85,32 @@ fn decodes_animation_into_bounded_batches_with_original_timing() -> Result<(), B
 }
 
 #[test]
+fn rebuilds_a_warm_cache_when_a_requested_frame_file_is_missing() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    let source = temp.path().join("heal.gif");
+    write_gif(&source)?;
+    let mut library = Library::open(temp.path().join("data"))?;
+    let item = imported(library.import_file(&source)?)?;
+    let request = FrameBatchRequest {
+        offset: 0,
+        limit: 2,
+    };
+    let warm = library.frame_batch(item.id, request)?;
+    fs::remove_file(&warm.frames[1].path)?;
+
+    let healed = library.frame_batch(item.id, request)?;
+
+    assert_eq!(healed.frames.len(), 2);
+    assert!(
+        healed
+            .frames
+            .iter()
+            .all(|frame| Path::new(&frame.path).is_file())
+    );
+    Ok(())
+}
+
+#[test]
 fn reuses_complete_disk_cache_after_reopening_library() -> Result<(), Box<dyn Error>> {
     let temp = TempDir::new()?;
     let source = temp.path().join("cache.gif");

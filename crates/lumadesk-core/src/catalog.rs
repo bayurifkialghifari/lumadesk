@@ -24,7 +24,15 @@ struct RawMediaItem {
     is_favorite: bool,
     created_at: i64,
     updated_at: i64,
+    tags_json: String,
 }
+
+/// Media columns plus each item's tags as one sorted JSON array, so reads need no per-row query.
+const MEDIA_COLUMNS: &str = "m.id, m.content_hash, m.display_name, m.managed_path, m.asset_kind,
+    m.media_format, m.width, m.height, m.frame_count, m.duration_ms, m.is_favorite,
+    m.created_at, m.updated_at,
+    (SELECT json_group_array(t.name ORDER BY t.name COLLATE NOCASE)
+     FROM media_tags mt JOIN tags t ON t.id = mt.tag_id WHERE mt.media_id = m.id)";
 
 impl Database {
     pub(crate) fn list_media(&self, query: &LibraryQuery) -> Result<MediaPage, CoreError> {
@@ -51,11 +59,7 @@ impl Database {
         )?;
         let total = u64::try_from(total).map_err(|_| invalid_data("media count"))?;
         let list_sql = format!(
-            "SELECT m.id, m.content_hash, m.display_name, m.managed_path, m.asset_kind,
-                    m.media_format,
-                    m.width, m.height, m.frame_count, m.duration_ms, m.is_favorite,
-                    m.created_at, m.updated_at
-             FROM media_items m WHERE {where_clause}
+            "SELECT {MEDIA_COLUMNS} FROM media_items m WHERE {where_clause}
              ORDER BY m.created_at DESC, m.id ASC LIMIT ?6 OFFSET ?7"
         );
         let mut statement = self.connection.prepare(&list_sql)?;
@@ -73,7 +77,7 @@ impl Database {
         )?;
         let mut items = Vec::new();
         for row in rows {
-            items.push(self.hydrate_media(row?)?);
+            items.push(hydrate_media(row?)?);
         }
         Ok(MediaPage { items, total })
     }
@@ -94,13 +98,14 @@ impl Database {
         &self,
         hashes: &[String],
     ) -> Result<Vec<String>, CoreError> {
-        let mut existing = Vec::new();
-        for hash in hashes {
-            if self.media_by_hash(hash)?.is_some() {
-                existing.push(hash.clone());
-            }
-        }
-        Ok(existing)
+        let hashes =
+            serde_json::to_string(hashes).map_err(|_| invalid_data("content hash list"))?;
+        let mut statement = self.connection.prepare(
+            "SELECT value FROM json_each(?1)
+             WHERE value IN (SELECT content_hash FROM media_items) ORDER BY key",
+        )?;
+        let rows = statement.query_map([hashes], |row| row.get::<_, String>(0))?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
     pub(crate) fn insert_media_with_tags(
@@ -219,50 +224,35 @@ impl Database {
     }
 
     fn find_media(&self, condition: &str, value: String) -> Result<Option<MediaItem>, CoreError> {
-        let sql = format!(
-            "SELECT m.id, m.content_hash, m.display_name, m.managed_path, m.asset_kind,
-                    m.media_format,
-                    m.width, m.height, m.frame_count, m.duration_ms, m.is_favorite,
-                    m.created_at, m.updated_at FROM media_items m WHERE {condition}"
-        );
+        let sql = format!("SELECT {MEDIA_COLUMNS} FROM media_items m WHERE {condition}");
         let raw = self
             .connection
             .query_row(&sql, [value], read_raw_media)
             .optional()?;
-        raw.map(|item| self.hydrate_media(item)).transpose()
+        raw.map(hydrate_media).transpose()
     }
+}
 
-    fn hydrate_media(&self, raw: RawMediaItem) -> Result<MediaItem, CoreError> {
-        let id = MediaId(parse_uuid(&raw.id)?);
-        let tags = self.tags_for(id)?;
-        Ok(MediaItem {
-            id,
-            content_hash: raw.content_hash,
-            display_name: raw.display_name,
-            managed_path: raw.managed_path,
-            asset_kind: AssetKind::parse(&raw.asset_kind)
-                .ok_or_else(|| invalid_data("asset kind"))?,
-            media_format: MediaFormat::parse(&raw.media_format)
-                .ok_or_else(|| invalid_data("media format"))?,
-            width: to_u32(raw.width, "width")?,
-            height: to_u32(raw.height, "height")?,
-            frame_count: to_u32(raw.frame_count, "frame count")?,
-            duration_ms: u64::try_from(raw.duration_ms).map_err(|_| invalid_data("duration"))?,
-            is_favorite: raw.is_favorite,
-            tags,
-            created_at: timestamp(raw.created_at)?,
-            updated_at: timestamp(raw.updated_at)?,
-        })
-    }
-
-    fn tags_for(&self, id: MediaId) -> Result<Vec<String>, CoreError> {
-        let mut statement = self.connection.prepare(
-            "SELECT t.name FROM tags t JOIN media_tags mt ON mt.tag_id = t.id
-             WHERE mt.media_id = ?1 ORDER BY t.name COLLATE NOCASE",
-        )?;
-        let rows = statement.query_map([id.to_string()], |row| row.get::<_, String>(0))?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
-    }
+fn hydrate_media(raw: RawMediaItem) -> Result<MediaItem, CoreError> {
+    let id = MediaId(parse_uuid(&raw.id)?);
+    let tags = serde_json::from_str(&raw.tags_json).map_err(|_| invalid_data("tag list"))?;
+    Ok(MediaItem {
+        id,
+        content_hash: raw.content_hash,
+        display_name: raw.display_name,
+        managed_path: raw.managed_path,
+        asset_kind: AssetKind::parse(&raw.asset_kind).ok_or_else(|| invalid_data("asset kind"))?,
+        media_format: MediaFormat::parse(&raw.media_format)
+            .ok_or_else(|| invalid_data("media format"))?,
+        width: to_u32(raw.width, "width")?,
+        height: to_u32(raw.height, "height")?,
+        frame_count: to_u32(raw.frame_count, "frame count")?,
+        duration_ms: u64::try_from(raw.duration_ms).map_err(|_| invalid_data("duration"))?,
+        is_favorite: raw.is_favorite,
+        tags,
+        created_at: timestamp(raw.created_at)?,
+        updated_at: timestamp(raw.updated_at)?,
+    })
 }
 
 fn read_raw_media(row: &Row<'_>) -> rusqlite::Result<RawMediaItem> {
@@ -280,6 +270,7 @@ fn read_raw_media(row: &Row<'_>) -> rusqlite::Result<RawMediaItem> {
         is_favorite: row.get(10)?,
         created_at: row.get(11)?,
         updated_at: row.get(12)?,
+        tags_json: row.get(13)?,
     })
 }
 

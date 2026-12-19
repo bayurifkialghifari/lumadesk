@@ -40,10 +40,16 @@ impl FrameCache {
         validate_request(request)?;
         let cache_dir = self.root.join(item.id.to_string());
         let configuration = frame_configuration(sequence);
+        // A warm manifest only re-checks this batch's files; a missing one still triggers a rebuild.
+        let requested = request.offset.min(item.frame_count)
+            ..request
+                .offset
+                .saturating_add(request.limit)
+                .min(item.frame_count);
         let manifest_is_current = self
             .manifests
             .get(&item.id)
-            .map(|manifest| manifest.is_valid_for(&cache_dir, item, &configuration))
+            .map(|manifest| manifest.is_valid_for(&cache_dir, item, &configuration, requested))
             .transpose()?
             .unwrap_or(false);
         if !manifest_is_current {
@@ -85,7 +91,7 @@ impl FrameCache {
     ) -> Result<FrameManifest, CoreError> {
         let cache_dir = self.root.join(item.id.to_string());
         if let Some(manifest) = FrameManifest::read(&cache_dir)?
-            && manifest.is_valid_for(&cache_dir, item, configuration)?
+            && manifest.is_valid_for(&cache_dir, item, configuration, 0..item.frame_count)?
         {
             return Ok(manifest);
         }
