@@ -151,7 +151,7 @@ public actor MaskStore {
     static let fastMaskMaxPixelSize = 512.0
 
     private let core: MuMoDeskCore
-    private let context = CIContext(options: [.workingColorSpace: NSNull()])
+    private let context = CIContext.engine
     /// One decoder per file and sprite grid: the same file cut into another grid has other frames.
     private var media: [String: MediaFrames] = [:]
 

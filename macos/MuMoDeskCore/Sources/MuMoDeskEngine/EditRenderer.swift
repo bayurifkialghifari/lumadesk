@@ -6,16 +6,22 @@ public enum EditRenderingError: Error {
     case renderFailed
 }
 
+extension CIContext {
+    /// The one Core Image context of the engine: every context keeps its own Metal queue and
+    /// caches, so renderers and mask stores share this one. No colour management, as in v0.7.0.
+    static let engine = CIContext(options: [
+        .workingColorSpace: NSNull(),
+        .cacheIntermediates: false,
+    ])
+}
+
 /// Applies an edit recipe to one decoded frame on the GPU, in v0.7.0 order:
 /// background mask → crop → flip → rotate → brightness → contrast → saturation.
 ///
 /// Colour controls follow the CSS filter formulas v0.7.0 used, applied to sRGB values without
 /// colour management, so edited media look identical after the move to native rendering.
 public final class EditRenderer: @unchecked Sendable {  // CIContext is thread-safe.
-    private let context = CIContext(options: [
-        .workingColorSpace: NSNull(),
-        .cacheIntermediates: false,
-    ])
+    private let context = CIContext.engine
 
     public init() {}
 
