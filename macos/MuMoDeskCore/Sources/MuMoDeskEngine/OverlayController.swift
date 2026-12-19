@@ -14,6 +14,7 @@ public final class OverlayController {
 
     private let core: MuMoDeskCore
     private let renderer = EditRenderer()
+    private let masks: MaskStore
     private var panels: [String: Entry] = [:]
     private static let log = Logger(subsystem: "app.mumodesk.desktop", category: "overlays")
 
@@ -31,10 +32,12 @@ public final class OverlayController {
         let sprite: Date?
         let speed: Double
         let backingScale: Double
+        let background: BackgroundMode
     }
 
     public init(core: MuMoDeskCore) {
         self.core = core
+        masks = MaskStore(core: core)
     }
 
     public var overlayIDs: [String] { Array(panels.keys) }
@@ -69,7 +72,6 @@ public final class OverlayController {
             entry.panel.setFrameWithoutSaving(frame)
             entry.panel.apply(OverlayAppearance(
                 isPlaying: overlay.isPlaying, flipHorizontal: overlay.flipHorizontal,
-                // Quick edge removal and AI masks are drawn from Tahap 3c on.
                 removeBackground: overlay.removeBackground, clickThrough: overlay.clickThrough,
                 opacity: overlay.opacity))
             entry.panel.orderFrontRegardless()
@@ -77,13 +79,14 @@ public final class OverlayController {
             let backingScale = Double(entry.panel.screen?.backingScaleFactor ?? 2)
             let key = RenderKey(
                 mediaId: overlay.mediaId, width: size.width, recipe: source.recipe.updatedAt,
-                sprite: source.sprite?.updatedAt, speed: overlay.speed, backingScale: backingScale)
+                sprite: source.sprite?.updatedAt, speed: overlay.speed, backingScale: backingScale,
+                background: BackgroundMode(
+                    recipe: source.recipe.backgroundRemoval,
+                    quickEdgeRemoval: overlay.removeBackground))
             if entry.renderKey != key {
                 entry.renderKey = key
                 entry.task?.cancel()
-                entry.task = render(
-                    panel: entry.panel, source: source, width: size.width,
-                    speed: overlay.speed, backingScale: backingScale)
+                entry.task = render(panel: entry.panel, source: source, key: key)
             }
             panels[overlay.id] = entry
         }
@@ -103,16 +106,15 @@ public final class OverlayController {
         return Entry(panel: panel)
     }
 
-    private func render(
-        panel: OverlayPanel, source: OverlaySource, width: Double, speed: Double,
-        backingScale: Double
-    ) -> Task<Void, Never> {
+    private func render(panel: OverlayPanel, source: OverlaySource, key: RenderKey) -> Task<Void, Never> {
         let renderer = renderer
+        let masks = masks
         return Task { [weak self] in
             do {
                 let (frames, schedule) = try await Task.detached(priority: .userInitiated) {
-                    try source.render(
-                        renderer: renderer, width: width, speed: speed, backingScale: backingScale)
+                    try await source.render(
+                        renderer: renderer, masks: masks, background: key.background,
+                        width: key.width, speed: key.speed, backingScale: key.backingScale)
                 }.value
                 guard !Task.isCancelled else { return }
                 panel.show(frames: frames, schedule: schedule)
@@ -180,10 +182,16 @@ public final class OverlayController {
 
 /// Everything needed to draw one media item, read from the library in one go.
 struct OverlaySource: Sendable {
+    let mediaId: String
+    let contentHash: String
     let url: URL
+    /// The library folder: managed media always live in `<data root>/media/`.
+    var dataRoot: URL { url.deletingLastPathComponent().deletingLastPathComponent() }
     let recipe: EditRecipe
     let sprite: SpriteSequence?
     let frameSize: CGSize
+
+    private static let log = Logger(subsystem: "app.mumodesk.desktop", category: "masks")
 
     var editedSize: CGSize { EditGeometry.editedSize(recipe: recipe, frameSize: frameSize) }
 
@@ -196,29 +204,56 @@ struct OverlaySource: Sendable {
                 height: Double(item.height / max($0.rows, 1)))
         } ?? CGSize(width: Double(item.width), height: Double(item.height))
         return OverlaySource(
+            mediaId: mediaId, contentHash: item.contentHash,
             url: URL(fileURLWithPath: try core.managedMediaPath(id: mediaId)),
             recipe: try core.editRecipe(id: mediaId), sprite: sprite, frameSize: frameSize)
     }
 
-    /// Decodes and edits every frame at the crop-aware scale for `width` points.
+    /// Decodes, masks, and edits every frame at the crop-aware scale for `width` points.
     func render(
-        renderer: EditRenderer, width: Double, speed: Double, backingScale: Double
-    ) throws -> ([CGImage], PlaybackSchedule) {
+        renderer: EditRenderer, masks: MaskStore, background: BackgroundMode, width: Double,
+        speed: Double, backingScale: Double
+    ) async throws -> ([CGImage], PlaybackSchedule) {
         let media = try MediaFrames(url: url, sprite: sprite)
         let scale = FrameBudget.scale(
             EditGeometry.decodeScale(
                 recipe: recipe, frameSize: media.frameSize, displayWidth: width,
                 backingScale: backingScale),
             editedSize: editedSize, frameCount: media.frameCount)
-        let frames = try (0..<media.frameCount).map { index in
+        var frames: [CGImage] = []
+        frames.reserveCapacity(media.frameCount)
+        for index in 0..<media.frameCount {
             try Task.checkCancellation()
-            return try renderer.render(
-                frame: try media.frame(at: index, scale: scale), frameSize: media.frameSize,
-                recipe: recipe)
+            let frame = try media.frame(at: index, scale: scale)
+            let mask = await self.mask(for: frame, index: index, background: background, masks: masks)
+            frames.append(try renderer.render(
+                frame: frame, frameSize: media.frameSize, recipe: recipe, mask: mask))
         }
         let schedule = PlaybackSchedule(
             durationsMs: media.durationsMs, speed: speed, mode: sprite?.playbackMode ?? .loop)
         return (frames, schedule)
+    }
+
+    /// A Vision mask when asked for, else (or when Vision finds or manages nothing) the edge mask,
+    /// as v0.7.0 fell back to edge removal until its AI masks were ready.
+    private func mask(
+        for frame: CGImage, index: Int, background: BackgroundMode, masks: MaskStore
+    ) async -> CGImage? {
+        switch background {
+        case .none:
+            return nil
+        case .edge:
+            return EdgeMask.make(for: frame)
+        case let .ai(quality):
+            do {
+                if let mask = try await masks.mask(for: self, index: index, quality: quality) {
+                    return mask
+                }
+            } catch {
+                Self.log.error("Vision mask failed: \(String(describing: error), privacy: .public)")
+            }
+            return EdgeMask.make(for: frame)
+        }
     }
 }
 
