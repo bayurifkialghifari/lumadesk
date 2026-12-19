@@ -10,11 +10,14 @@ let package = Package(
     products: [
         .library(name: "MuMoDeskCore", targets: ["MuMoDeskCore"]),
         .library(name: "MuMoDeskEngine", targets: ["MuMoDeskEngine"]),
+        .executable(name: "MuMoDeskOverlayDemo", targets: ["MuMoDeskOverlayDemo"]),
     ],
     targets: [
         .binaryTarget(name: "MuMoDeskCoreFFI", path: "MuMoDeskCoreFFI.xcframework"),
         .target(name: "MuMoDeskCore", dependencies: ["MuMoDeskCoreFFI"]),
         .target(name: "MuMoDeskEngine", dependencies: ["MuMoDeskCore"]),
+        .executableTarget(
+            name: "MuMoDeskOverlayDemo", dependencies: ["MuMoDeskEngine", "MuMoDeskCore"]),
         .testTarget(name: "MuMoDeskCoreTests", dependencies: ["MuMoDeskCore"]),
         .testTarget(name: "MuMoDeskEngineTests", dependencies: ["MuMoDeskEngine", "MuMoDeskCore"]),
     ]
