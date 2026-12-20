@@ -287,3 +287,30 @@ fn clearing_generated_cache_preserves_imported_media() -> Result<(), Box<dyn Err
     assert_eq!(rebuilt.frames.len(), 2);
     Ok(())
 }
+
+#[test]
+fn decodes_static_webp_as_a_single_frame() -> Result<(), Box<dyn Error>> {
+    let temp = TempDir::new()?;
+    let source = temp.path().join("still.webp");
+    let pixels = RgbaImage::from_pixel(3, 2, Rgba([24, 190, 255, 255]));
+    pixels.save(&source)?;
+    let mut library = Library::open(temp.path().join("data"))?;
+    let item = imported(library.import_file(&source)?)?;
+
+    let batch = library.frame_batch(
+        item.id,
+        FrameBatchRequest {
+            offset: 0,
+            limit: 1,
+        },
+    )?;
+
+    assert_eq!((batch.width, batch.height), (3, 2));
+    assert_eq!(batch.total_frames, 1);
+    assert_eq!(batch.total_duration_ms, 0);
+    assert_eq!(batch.frames.len(), 1);
+    assert_eq!(batch.frames[0].duration_ms, 0);
+    let frame = image::open(&batch.frames[0].path)?.to_rgba8();
+    assert_eq!(frame.get_pixel(0, 0), &Rgba([24, 190, 255, 255]));
+    Ok(())
+}
