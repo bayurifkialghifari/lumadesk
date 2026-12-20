@@ -86,7 +86,11 @@ fn decode_apng(source: &Path, destination: &Path) -> Result<DecodedFrames, CoreE
 fn decode_webp(source: &Path, destination: &Path) -> Result<DecodedFrames, CoreError> {
     let decoder =
         WebPDecoder::new(BufReader::new(File::open(source)?)).map_err(media::image_error)?;
-    write_frames(decoder.into_frames(), destination)
+    if decoder.has_animation() {
+        write_frames(decoder.into_frames(), destination)
+    } else {
+        decode_static(source, destination)
+    }
 }
 
 fn decode_static(source: &Path, destination: &Path) -> Result<DecodedFrames, CoreError> {
