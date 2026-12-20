@@ -4,6 +4,12 @@ All notable changes to LumaDesk are documented here. The project follows Semanti
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-20
+
+### Fixed
+
+- Fixed frame decoding for static (non-animated) WebP images so they decode as a single frame instead of failing with "The animation has no frames." (#3, fixes #2).
+
 ## [0.7.0] - 2026-10-31
 
 ### Added
@@ -162,7 +168,8 @@ All notable changes to LumaDesk are documented here. The project follows Semanti
 - **Active on Desktop** workspace with live instance counts, responsive cards, browser-preview states, per-instance controls, and pause-all or confirmed close-all actions.
 - GitHub Actions checks and tagged release builds for Windows x86-64 and ARM64, macOS Apple Silicon and Intel, and Linux x86-64 and ARM64.
 
-[Unreleased]: https://github.com/bayurifkialghifari/lumadesk/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/bayurifkialghifari/lumadesk/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/bayurifkialghifari/lumadesk/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/bayurifkialghifari/lumadesk/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/bayurifkialghifari/lumadesk/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/bayurifkialghifari/lumadesk/compare/v0.6.0...v0.6.1
